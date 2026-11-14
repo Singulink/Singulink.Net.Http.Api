@@ -132,6 +132,8 @@ Passkey (WebAuthn) support and session token storage for WinUI 3 (Windows App SD
 - A loopback web authentication broker for Uno Platform desktop apps, which Uno doesn't provide.
 - `SessionTokenStore`, which keeps the token of a persistent session between launches: in the password vault on Android, in a keychain item on iOS that only the device can read, in the local settings on Uno Platform desktop, encrypted with DPAPI on Windows, and in a DPAPI-encrypted file in Windows App SDK apps.
 
+This package is versioned apart from the others, and its major version follows Uno Platform's: 6.x supports Uno Platform 7 and 5.x supports Uno Platform 6.5+. Both work with the 5.x versions of the other packages.
+
 ### Singulink.Net.Http.Api.Client.Native
 
 Installed with `Singulink.Net.Http.Api.Client.WinUI`, and has no public API.

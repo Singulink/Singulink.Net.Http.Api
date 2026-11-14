@@ -9,6 +9,10 @@
 
     <!-- CS8002: Uno Platform's assemblies aren't strong-named. That's harmless, since .NET doesn't validate strong names or use them for binding. -->
     <NoWarn>$(NoWarn);CS8002</NoWarn>
+
+    <!-- UNOB0025: Uno Platform 7 warns that the Uno.WinUI reference that comes with the library has no runtime host, so its reference assemblies are
+         deployed. The tests don't run Uno Platform code. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);UNOB0025</MSBuildWarningsAsMessages>
   </PropertyGroup>
 
   <!-- Uno's XAML source generators come with the library's Uno.WinUI dependency. There's no XAML here, and the classes they generate would collide

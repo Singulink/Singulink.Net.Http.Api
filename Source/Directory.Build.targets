@@ -1,13 +1,4 @@
 <Project>
-  <PropertyGroup Condition="'$(UsingUnoSdk)' == 'true'">
-    <!-- HACK: Works around an Uno.Sdk bug (fixed in Uno.Sdk 6.7.22 - remove this once the repo updates to 6.7.22+): the Hot Design stories
-         configuration clobbers DefaultItemExcludes in optimized (Release) builds, dropping the standard bin/obj excludes. Uno's default Content globs
-         then sweep obj build artifacts (e.g. extracted Android library resources) into @(Content), and from there into the package. Re-append the
-         excludes here (this file is evaluated after the clobber but before Uno's Content globs) so packages stay clean. -->
-    <DefaultItemExcludes Condition="!$(DefaultItemExcludes.Contains('bin/**'))">$(DefaultItemExcludes);bin/**</DefaultItemExcludes>
-    <DefaultItemExcludes Condition="!$(DefaultItemExcludes.Contains('obj/**'))">$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
-  </PropertyGroup>
-
   <!-- The WebAssembly SDK generates a runtimeconfig.json for libraries too, which would end up in their packages. Set here because the SDK sets it after
        the project file. -->
   <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' and '$(OutputType)' == 'Library'">

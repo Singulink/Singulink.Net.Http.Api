@@ -1,20 +1,19 @@
 <Project Sdk="Uno.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0;net10.0-ios;net10.0-android;net10.0-windows10.0.26100;net10.0-browserwasm;net10.0-desktop</TargetFrameworks>
+    <!-- Uno Platform heads other than WebAssembly use the net10.0 build, which decides what to do on iOS and Android at run time. -->
+    <TargetFrameworks>net10.0;net10.0-windows10.0.26100;net10.0-browserwasm</TargetFrameworks>
     <UnoSingleProject>true</UnoSingleProject>
     <OutputType>Library</OutputType>
     <RootNamespace>Singulink.Net.Http.Api.Client</RootNamespace>
+
+    <!-- Versioned apart from the other packages: its major version follows Uno Platform's (5.x is for Uno Platform 6, 6.x for Uno Platform 7). -->
+    <Version>6.0.0</Version>
 
     <!-- Packs content files (passkeys.js) in Uno's library layout, so apps deploy them with their other library assets. -->
     <GenerateLibraryLayout>true</GenerateLibraryLayout>
 
     <Description>Passkey (WebAuthn) support and session token storage for WinUI 3 and Uno Platform apps built with the Singulink HTTP API Toolkit.</Description>
     <PackageTags>HTTP; API; Client; Passkeys; WebAuthn; Session; Uno Platform; WinUI;</PackageTags>
-
-    <!-- Without a renderer feature, the WebAssembly target would depend on Uno's DOM renderer runtime. -->
-    <UnoFeatures>
-      SkiaRenderer;
-    </UnoFeatures>
 
     <!-- Keeps Uno from adding a module initializer that sets the app's default font. -->
     <UnoDefaultFont>None</UnoDefaultFont>
@@ -50,10 +49,9 @@
     <Compile Include="..\Shared\BrowserSchemes.cs" Link="BrowserSchemes.cs" />
   </ItemGroup>
 
-  <!-- The iOS keychain storage and web authentication sessions, which run in every build that an iOS app can load: the iOS build, in apps with Uno
-       Platform's native renderer, and the plain .NET build, which apps with the Skia renderer load instead (see the Native project). The desktop and
-       Android builds reference it too and find it unsupported at run time; Android uses Uno Platform's own APIs at run time instead, which stay native
-       in apps with the Skia renderer. The WebAssembly and Windows App SDK builds, which never run on iOS, don't reference it. -->
+  <!-- The iOS keychain storage and web authentication sessions, which iOS apps run from the net10.0 build (see the Native project). On other platforms
+       that build finds them unsupported at run time; Android uses Uno Platform's own APIs at run time instead. The WebAssembly and Windows App SDK
+       builds, which never run on iOS, don't reference it. -->
   <ItemGroup Condition="'$(TargetFramework)' != 'net10.0-browserwasm' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'windows'">
     <ProjectReference Include="..\Singulink.Net.Http.Api.Client.Native\Singulink.Net.Http.Api.Client.Native.csproj" />
   </ItemGroup>

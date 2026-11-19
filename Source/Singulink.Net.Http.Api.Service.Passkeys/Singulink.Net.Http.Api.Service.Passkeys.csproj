@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
 
-    <Description>Passkey (WebAuthn) ceremonies and a passkey hand-off page for services built with the Singulink HTTP API Toolkit.</Description>
+    <Description>Passkey (WebAuthn) ceremonies and a passkey page for services built with the Singulink HTTP API Toolkit.</Description>
     <PackageTags>HTTP; API; Service; Server; Passkeys; WebAuthn; FIDO2;</PackageTags>
   </PropertyGroup>
 
@@ -29,7 +29,7 @@
     <Compile Include="..\Shared\BrowserSchemes.cs" Link="Internal\BrowserSchemes.cs" />
   </ItemGroup>
 
-  <!-- The hand-off page is served from embedded resources. passkeys.js is shared with client packages, so it is linked rather than copied. -->
+  <!-- The passkey page is served from embedded resources. passkeys.js is shared with client packages, so it is linked rather than copied. -->
   <ItemGroup>
     <None Remove="Page\**" />
     <EmbeddedResource Include="Page\passkey.html" LogicalName="Passkeys.Page.passkey.html" />

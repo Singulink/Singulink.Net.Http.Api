@@ -1,4 +1,4 @@
-// Runs WebAuthn passkey ceremonies in the browser. An ES module shared by the passkey hand-off page served by
+// Runs WebAuthn passkey ceremonies in the browser. An ES module shared by the passkey page served by
 // Singulink.Net.Http.Api.Service.Passkeys and by client libraries that run passkeys in browser apps (such as WebAssembly apps).
 //
 // The ceremony functions take the options the server produced as WebAuthn JSON (PublicKeyCredentialRequestOptionsJSON or

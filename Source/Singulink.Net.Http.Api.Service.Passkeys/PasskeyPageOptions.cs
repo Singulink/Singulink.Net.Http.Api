@@ -5,7 +5,7 @@ namespace Singulink.Net.Http.Api.Service.Passkeys;
 #pragma warning disable SA1513 // Closing brace should be followed by blank line
 
 /// <summary>
-/// Provides options for the passkey hand-off page mapped by <see cref="PasskeyPageEndpointRouteBuilderExtensions.MapPasskeyPage"/>.
+/// Provides options for the passkey page mapped by <see cref="PasskeyPageEndpointRouteBuilderExtensions.MapPasskeyPage"/>.
 /// </summary>
 /// <remarks>
 /// The passkey page checks the options when it takes them, after which they can't be changed, and their setters throw an

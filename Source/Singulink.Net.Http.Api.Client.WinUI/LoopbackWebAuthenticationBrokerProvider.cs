@@ -21,7 +21,7 @@ namespace Singulink.Net.Http.Api.Client;
 /// waiting for the full <see cref="Timeout"/>.
 /// </para>
 /// <para>
-/// <see cref="PasskeyAuthenticator"/> runs the same flow on desktop itself, with the hand-off settings of its <see cref="PasskeyAuthenticatorOptions"/>
+/// <see cref="PasskeyAuthenticator"/> runs the same flow on desktop itself, with the desktop settings of its <see cref="PasskeyAuthenticatorOptions"/>
 /// (<see cref="PasskeyAuthenticatorOptions.CompletedMessage"/>, <see cref="PasskeyAuthenticatorOptions.Timeout"/> and
 /// <see cref="PasskeyAuthenticatorOptions.StartTimeout"/>), whether or not this provider is registered, so this provider's settings don't apply to
 /// passkey operations. <see cref="Register(Action{LoopbackWebAuthenticationBrokerProvider}?)"/> makes <c>WebAuthenticationBroker</c> use it.

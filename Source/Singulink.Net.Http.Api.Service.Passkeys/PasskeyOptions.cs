@@ -160,7 +160,7 @@ public sealed class PasskeyOptions
     /// <see cref="PasskeyService.BeginSignInAsync"/>). Default is <see langword="true"/>.
     /// </summary>
     /// <remarks>
-    /// A credential that passes through another app, such as the passkey hand-off page returning it to a native app's callback address, could be intercepted
+    /// A credential that passes through another app, such as the passkey page returning it to a native app's callback address, could be intercepted
     /// on its way. A sign-in bound to the code challenge of the app that began it cannot be finished with an intercepted credential (see
     /// <see cref="PasskeyPageOptions.RedirectSchemes"/> for what it does not prevent). When this is <see langword="false"/>, sign-ins can begin without a
     /// challenge.

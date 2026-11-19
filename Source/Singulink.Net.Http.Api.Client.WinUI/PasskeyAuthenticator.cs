@@ -51,7 +51,7 @@ public sealed class PasskeyAuthenticator : IPasskeyAuthenticator
 #if !__WASM__
     /// <summary>
     /// Gets or sets the factory for the loopback flow used on desktop, unless an Uno Platform app registered a web authentication broker provider of its
-    /// own. The flow is configured with the hand-off settings of <see cref="Options"/>. Replaced by tests.
+    /// own. The flow is configured with the desktop settings of <see cref="Options"/>. Replaced by tests.
     /// </summary>
     internal Func<LoopbackBrowserFlow> CreateLoopbackFlow { get; set; } = () => new LoopbackBrowserFlow();
 #endif

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Primitives;
 namespace Singulink.Net.Http.Api.Service.Passkeys.Internal;
 
 /// <summary>
-/// Serves the passkey hand-off page. The request is checked on the server, and the page script only runs what the server wrote into the page.
+/// Serves the passkey page. The request is checked on the server, and the page script only runs what the server wrote into the page.
 /// </summary>
 internal sealed class PasskeyPage
 {

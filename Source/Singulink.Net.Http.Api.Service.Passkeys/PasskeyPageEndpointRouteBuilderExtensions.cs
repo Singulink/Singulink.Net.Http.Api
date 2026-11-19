@@ -9,12 +9,12 @@ using Singulink.Net.Http.Api.Service.Passkeys.Internal;
 namespace Singulink.Net.Http.Api.Service;
 
 /// <summary>
-/// Extension methods for mapping the passkey hand-off page in an <see cref="IEndpointRouteBuilder"/>.
+/// Extension methods for mapping the passkey page in an <see cref="IEndpointRouteBuilder"/>.
 /// </summary>
 public static class PasskeyPageEndpointRouteBuilderExtensions
 {
     /// <summary>
-    /// Maps the passkey hand-off page, which runs a WebAuthn ceremony in the system browser for apps that cannot run it themselves (such as native apps)
+    /// Maps the passkey page, which runs a WebAuthn ceremony in the system browser for apps that cannot run it themselves (such as native apps)
     /// and returns the credential to the app's callback address.
     /// </summary>
     /// <param name="endpoints">The endpoint route builder.</param>

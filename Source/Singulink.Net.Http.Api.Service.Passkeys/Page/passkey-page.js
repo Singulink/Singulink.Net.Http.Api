@@ -1,4 +1,4 @@
-// Script of the passkey hand-off page. It runs one WebAuthn ceremony with the options the page was opened with and returns the credential, or the
+// Script of the passkey page. It runs one WebAuthn ceremony with the options the page was opened with and returns the credential, or the
 // error, to the app's callback address. It never calls an API: the app gets the options from its API and posts the credential back to it.
 //
 // The server checked the request and wrote it into the data attributes of <main>. The callback address is only there if it is allowed; without it,

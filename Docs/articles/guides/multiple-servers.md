@@ -235,7 +235,7 @@ How the stores combine:
 | Process-local | Shared | Every request of an upload must reach the server that keeps it. The counts are kept for each machine, and a cancellation reaches the handler at once. |
 | Process-local | Process-local | One server. The counts are its own, and a cancellation reaches the handler at once. |
 
-A process-local directory is locked while the app runs, so the app fails to start while another process uses it, such as the previous worker process while IIS recycles an application pool with overlapping (see [Process-Local and Shared](../concepts/directory-upload-store.md#process-local-and-shared)).
+A process-local directory is locked while the app runs, so the app fails to start while another process holds its lock, such as the previous worker process while IIS recycles an application pool with overlapping (see [Process-Local and Shared](../concepts/directory-upload-store.md#process-local-and-shared)).
 
 ## Rate Limits
 

@@ -270,7 +270,7 @@ The directory store's <xref:Singulink.Net.Http.Api.Service.Uploads.DirectoryUplo
 
 | Sharing mode | The directory store |
 | --- | --- |
-| <xref:Singulink.Net.Http.Api.Service.StoreSharingMode.ProcessLocal> | Locks the directory while the app runs, so the app fails to start while another process uses it, such as with IIS overlapped recycling. |
+| <xref:Singulink.Net.Http.Api.Service.StoreSharingMode.ProcessLocal> | Locks the directory while the app runs, so the app fails to start while another process holds that lock, such as with IIS overlapped recycling. |
 | <xref:Singulink.Net.Http.Api.Service.StoreSharingMode.Shared> | Takes no lock, and the uploads short-lived store must be shared too, or the app fails to start. |
 
 To test a handler, see [Testing Your Service and Client](testing.md#upload-handlers).

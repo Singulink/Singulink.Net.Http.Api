@@ -28,13 +28,13 @@ public sealed class FinishedUploadTests
         string uploadDirectory = host.GetUploadDirectory(session);
 
         await host.PutChunksAsync(session, UploadTestHost.CreateFile(10));
-        var lines = await host.CompleteAndReadAsync(session);
+        var lines = UploadTestHost.WithoutPings(await host.CompleteAndReadAsync(session));
 
         Directory.Exists(uploadDirectory).ShouldBeFalse();
         Path.GetFileName(host.GetOutcomeFile(session)).ShouldStartWith(session.Id + ".");
         Path.GetFileName(Path.GetDirectoryName(host.GetOutcomeFile(session))).ShouldBe("outcomes");
 
-        (await host.CompleteAndReadAsync(session)).ShouldBe(lines);
+        UploadTestHost.WithoutPings(await host.CompleteAndReadAsync(session)).ShouldBe(lines);
         (await host.GetStatusAsync(session)).State.ShouldBe(UploadState.Completed);
 
         // A creation made again with the key gets the finished upload.

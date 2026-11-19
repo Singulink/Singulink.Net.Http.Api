@@ -19,7 +19,17 @@ static async IAsyncEnumerable<SearchResultGroup> SearchAsync(
 }
 ```
 
-The conversion is attached at startup to the minimal API route handlers of the app's own route builder, including the ones in route groups, whether they are mapped before or after <xref:Singulink.Net.Http.Api.Service.WebApplicationExtensions.UseApiResponseHandling*> is called. The conversion runs when the host starts, so a pipeline that is built without starting the host returns regular JSON arrays. Controller actions and endpoints of branch pipelines with their own routing return regular JSON arrays too. An app that calls `UseEndpoints` after mapping endpoints on the app, or maps endpoints in it, fails to start, since `UseEndpoints` registers the app's endpoints with its `EndpointDataSource` service before they are converted.
+The conversion is attached when the host starts, to the minimal API route handlers of the app's own route builder:
+
+| Endpoint | Returns |
+| --- | --- |
+| A minimal API route handler of the app's route builder, including the ones in route groups, mapped before or after <xref:Singulink.Net.Http.Api.Service.WebApplicationExtensions.UseApiResponseHandling*> is called | A streaming response. |
+| One in a pipeline that is built without starting the host | A regular JSON array. |
+| A controller action | A regular JSON array. |
+| An endpoint of a branch pipeline with its own routing | A regular JSON array. |
+
+> [!WARNING]
+> An app fails to start if it calls `UseEndpoints` after mapping endpoints on the app, or maps endpoints inside `UseEndpoints`. The reason is that `UseEndpoints` registers the app's endpoints with its `EndpointDataSource` service before they are converted.
 
 Each item is serialized with the application's JSON options using the endpoint's declared item type, so polymorphic item types annotated with `JsonPolymorphic` work as they do elsewhere. Items are flushed individually, and null items are sent as null. The declared type may also be wrapped in a <xref:System.Threading.Tasks.Task`1> or <xref:System.Threading.Tasks.ValueTask`1>.
 
@@ -35,11 +45,11 @@ Long gaps between items can hit proxy or client idle timeouts, such as Cloudflar
 static async IAsyncEnumerable<ImportProgress> ImportAsync(...)
 ```
 
-Pings are handled by the client reader and never surface as items. The attribute is rejected at startup if placed on an endpoint that does not stream.
+Pings are handled by the client reader and never surface as items. An app that places the attribute on an endpoint that does not stream fails at startup.
 
 #### Errors during streaming
 
-An exception thrown before the first item is written produces a regular error response, exactly as for a non-streaming endpoint. An exception thrown after that cannot change the status code, so it is written into the stream as an error record that terminates the stream, and the client throws it from the enumeration. In both cases the exception is mapped by the registered <xref:Singulink.Net.Http.Api.Service.IApiExceptionHandler>, so unexpected failures get a reference ID the same way (see [Exception Handling](exception-handling.md)).
+An exception thrown before the first item is written produces a regular error response, exactly as for a non-streaming endpoint. An exception thrown after that cannot change the status code, so it is written into the stream as an error record that terminates the stream, and the client throws it from the enumeration. In both cases the exception is mapped by the registered <xref:Singulink.Net.Http.Api.Service.IApiExceptionHandler>, so unexpected failures get a reference ID the same way (see [Reporting and Catching Errors](exception-handling.md)).
 
 Cancellation flows both ways: when the client disconnects, the handler's cancellation token is cancelled and the enumerator is disposed. The completion of a [chunked upload](uploads.md), which streams its handler's items in the same format, is different: its handler keeps running when the client disconnects, and always sends ping records (see [Running the Handler](uploads.md#running-the-handler)).
 
@@ -57,7 +67,9 @@ await foreach (var group in client.SearchAsync("invoice"))
     Results.Add(group);
 ```
 
-An error record surfaces as the corresponding <xref:Singulink.Net.Http.Api.ApiException> thrown from the enumeration after the items that preceded it were yielded. A stream that ends without its terminal record (a dropped connection) throws <xref:System.Net.Http.HttpIOException> on .NET 10 and later (<xref:System.IO.IOException> on other runtimes), so a truncated result is never mistaken for a complete one. Breaking out of the loop cancels the request, except in the browser, where the client reads the rest of the response in the background for up to 5 seconds, unless the loop's token is cancelled, so that a response whose end follows the item that the loop stopped at, such as the result that the app waited for, ends without its request being aborted, which the browser would report as a failed request.
+An error record surfaces as the corresponding <xref:Singulink.Net.Http.Api.ApiException>: the enumeration yields the items that came before it, and then throws. A stream that ends without its terminal record (a dropped connection) throws <xref:System.Net.Http.HttpIOException> on .NET 10 and later (<xref:System.IO.IOException> on other runtimes), so a truncated result is never mistaken for a complete one.
+
+Breaking out of the loop cancels the request, except in the browser. There the client reads the rest of the response in the background for up to 5 seconds, unless the loop's token is cancelled. That way, when the end of the response follows the item that the loop stopped at, such as the result that the app waited for, the request is not aborted. The browser would report an aborted request as a failed request.
 
 Null items are yielded as null, whether or not the item type argument is nullable.
 
@@ -78,7 +90,7 @@ await foreach (var item in StreamingResponse.ReadItemsAsync<SearchResultGroup>(b
 Continue with these related articles:
 
 - [Streaming Response Format](../concepts/streaming-format.md) - The JSON Lines record format on the wire.
-- [Exception Handling](exception-handling.md) - How errors are mapped before and after the stream starts.
-- [Chunked Uploads](uploads.md) - Upload handlers, whose results and progress are streamed in the same format.
+- [Reporting and Catching Errors](exception-handling.md) - How errors are mapped before and after the stream starts.
+- [Receiving Uploads](uploads.md) - Upload handlers, whose results and progress are streamed in the same format.
 
 </div>

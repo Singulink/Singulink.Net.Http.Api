@@ -1,6 +1,6 @@
 <div class="article">
 
-# Cloudflare
+# Running Behind Cloudflare
 
 This guide covers running a service behind Cloudflare with the `Singulink.Net.Http.Api.Service.Cloudflare` package: restoring the client's address and scheme, trusting Cloudflare's headers, and keeping Cloudflare's IP ranges up to date. It ends with the limits of Cloudflare's proxy that a service behind it meets.
 
@@ -12,7 +12,7 @@ The package trusts Cloudflare's headers only on connections from Cloudflare's pu
 
 ## Setting Up
 
-Register the services and add the middleware first in the pipeline (see [Pipeline order](getting-started.md#pipeline-order)):
+Register the services and add the middleware first in the pipeline (see [Pipeline order](../start/getting-started.md#pipeline-order)):
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -42,7 +42,7 @@ app.UseRateLimiter();
 <xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.SavedRangesFile> is required: the app fails to start with an <xref:Microsoft.Extensions.Options.OptionsValidationException> if it is not set. See [Saving the ranges](#saving-the-ranges) for where to put the file.
 
 > [!IMPORTANT]
-> Call <xref:Singulink.Net.Http.Api.Service.CloudflareWebApplicationExtensions.UseCloudflareForwarding*> before any other middleware. Middleware that runs earlier, such as HTTPS redirection, rate limiting or request logging, sees Cloudflare's address and scheme instead of the client's. [Pipeline order](getting-started.md#pipeline-order) lists where the other middleware goes.
+> Call <xref:Singulink.Net.Http.Api.Service.CloudflareWebApplicationExtensions.UseCloudflareForwarding*> before any other middleware. Middleware that runs earlier, such as HTTPS redirection, rate limiting or request logging, sees Cloudflare's address and scheme instead of the client's. [Pipeline order](../start/getting-started.md#pipeline-order) lists where the other middleware goes.
 
 ## What the Middleware Does
 
@@ -68,16 +68,23 @@ bool throughCloudflare = context.Request.Headers.ContainsKey("CF-Ray");
 
 #### Visitor location
 
-<xref:Singulink.Net.Http.Api.Service.CloudflareHttpContextExtensions.GetClientLocation*> returns the visitor location that Cloudflare sends with a request, as Cloudflare provides it: the country code, which Cloudflare sends while IP geolocation is turned on for the zone, and the continent, region, city, postal code, metro code, latitude, longitude and time zone, which it sends while its "Add visitor location headers" managed transform is turned on:
+<xref:Singulink.Net.Http.Api.Service.CloudflareHttpContextExtensions.GetClientLocation*> returns the visitor location that Cloudflare sends with a request, as Cloudflare provides it. What Cloudflare sends depends on the zone's settings:
+
+| Values | Sent while |
+| --- | --- |
+| The country code | IP geolocation is turned on for the zone. |
+| The continent, region, city, postal code, metro code, latitude, longitude and time zone | Cloudflare's "Add visitor location headers" managed transform is turned on. |
+
+For example:
 
 ```csharp
 if (context.GetClientLocation() is { } location)
     logger.LogInformation("Request from {City}, {Region}, {Country}.", location.City, location.Region, location.CountryCode);
 ```
 
-It returns `null` unless the middleware verified that the request came through Cloudflare, so direct connections, and every request when the middleware is not in the pipeline (such as in development), have no location. It also returns `null` when Cloudflare sent no location headers.
+It returns `null` unless the middleware verified that the request came through Cloudflare. So direct connections have no location, and neither has any request when the middleware is not in the pipeline (such as in development). It also returns `null` when Cloudflare sent no location headers.
 
-<xref:Singulink.Net.Http.Api.Service.CloudflareClientLocation.ToString*?displayProperty=nameWithType> gives the city, the region and the country code as text, such as `Toronto, Ontario, CA`, without the ones that Cloudflare did not send and without the country code `XX`, which Cloudflare sends for an unknown country. It is empty if none of them is known:
+<xref:Singulink.Net.Http.Api.Service.CloudflareClientLocation.ToString*?displayProperty=nameWithType> gives the city, the region and the country code as text, such as `Toronto, Ontario, CA`. It leaves out the ones that Cloudflare did not send, and the country code `XX`, which Cloudflare sends for an unknown country. It is empty if none of them is known:
 
 ```csharp
 string? location = context.GetClientLocation()?.ToString();
@@ -97,7 +104,7 @@ services.AddCloudflareForwarding(options => {
 });
 ```
 
-Any client that connects from those addresses can then send requests with a client address and Cloudflare headers of its choosing. A direct connection with a `CF-Connecting-IP` header that has another address than the connection's is logged as a warning, once an hour for each connection address and for up to 100 addresses an hour: it comes from a proxy that is not trusted, or from a client that sent the header itself.
+Any client that connects from those addresses can then send requests with a client address and Cloudflare headers of its choosing. A direct connection with a `CF-Connecting-IP` header whose address differs from the connection's is logged as a warning. Such a connection comes from a proxy that is not trusted, or from a client that sent the header itself. The warning is logged once an hour for each connection address, for up to 100 addresses an hour.
 
 ## Cloudflare's IP Ranges
 
@@ -134,7 +141,16 @@ Each server keeps its own ranges by design: it downloads, saves and refreshes th
 
 #### Saving the ranges
 
-<xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.SavedRangesFile> is required. A file outside the folder that a deployment replaces survives restarts and redeployments, and the app needs permission to write it. It is an absolute path of [Singulink.IO.FileSystem](https://github.com/Singulink/Singulink.IO.FileSystem) (`IAbsoluteFilePath`) with friendly names: a name with a leading or trailing space, a trailing dot, a control character or, on Windows, a reserved device name such as `CON` is rejected on every platform, since a typo such as a trailing space would otherwise create a file or directory with that name, which many tools handle badly. The reflection-based configuration binder binds it from a string through Singulink.IO.FileSystem's type converters, which read it as a path of the platform the app runs on. The configuration binding source generator, used by trimmed and native AOT apps, doesn't use type converters and leaves the file unset, so such an app parses the path itself, such as with `FilePath.ParseAbsolute(builder.Configuration["Cloudflare:SavedRangesFile"])`.
+<xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.SavedRangesFile> is required. A file outside the folder that a deployment replaces survives restarts and redeployments, and the app needs permission to write it.
+
+It is an absolute path of [Singulink.IO.FileSystem](https://github.com/Singulink/Singulink.IO.FileSystem) (`IAbsoluteFilePath`) with friendly names. A name with a leading or trailing space, a trailing dot or a control character is rejected on every platform, and on Windows a reserved device name such as `CON` is rejected as well. Otherwise a typo such as a trailing space would create a file or directory with that name, which many tools handle badly.
+
+How the path is bound from configuration depends on the binder:
+
+| Binder | The path |
+| --- | --- |
+| The reflection-based configuration binder | Is bound from a string through Singulink.IO.FileSystem's type converters, which read it as a path of the platform the app runs on. |
+| The configuration binding source generator, used by trimmed and native AOT apps | Is left unset, since the generator doesn't use type converters. Such an app parses the path itself, such as with `FilePath.ParseAbsolute(builder.Configuration["Cloudflare:SavedRangesFile"])`. |
 
 Every successful download replaces the file in a single step: neither a failed write nor a power loss leaves a partly written copy behind, and other processes or servers that read the file never see one. If the file cannot be written, for example on a read-only deployment, a warning is logged and the downloaded ranges are used from memory.
 
@@ -144,7 +160,7 @@ A copy at the saved path, such as one baked into a container image or mounted, l
 
 The file has one range per line in CIDR notation, like Cloudflare's IPv4 and IPv6 lists concatenated, and must end with a line that contains only `# end`. The end line shows that the file is complete: a file that is read while it is still being written has no end line yet, so it is not used. Blank lines and other lines that start with `#` are ignored. Any other line that is not a valid range makes the whole file unusable, and the service then behaves as if there were no saved copy.
 
-To create or update the file with `curl` (Cloudflare's lists do not end with a line break, hence the `echo` commands). It writes a new file and only moves it into place if both downloads succeed, so a failure leaves an existing file as it was:
+To create or update the file with `curl`, run the command below (Cloudflare's lists do not end with a line break, hence the `echo` commands). It writes a new file and only moves it into place if both downloads succeed, so a failure leaves an existing file as it was:
 
 ```sh
 { curl -fsS https://www.cloudflare.com/ips-v4/ && echo && curl -fsS https://www.cloudflare.com/ips-v6/ && echo && echo '# end'; } \
@@ -227,7 +243,7 @@ services.AddHttpClient(CloudflareForwardingOptions.HttpClientName)
 
 ### Things to know
 
-- ASP.NET Core's forwarded headers middleware, applied to Cloudflare's connections as well, applies the client's address a second time.
+- If ASP.NET Core's forwarded headers middleware is applied to Cloudflare's connections as well, it applies the client's address a second time.
 - Connections through Cloudflare Tunnel come from the `cloudflared` process rather than from Cloudflare's IP ranges, so they are direct connections unless its address is in <xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.TrustedProxyNetworks> (see [Cloudflare Tunnel](#cloudflare-tunnel)).
 - The 503 response that refuses requests while no ranges are available is written before any middleware that comes after this one, such as CORS, so it has no CORS headers: browser pages on other origins cannot read it and see a network error.
 - Health checks also receive the 503 response while no ranges are available, so load balancers and orchestrators see the service as not ready yet.
@@ -242,7 +258,12 @@ Cloudflare answers a request whose body is larger than its plan allows with a `4
 
 #### Slow responses
 
-Cloudflare's Proxy Read Timeout, 125 seconds, is the longest time between two reads of a response from the service ([connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)), and only Enterprise zones can raise it, up to 6,000 seconds. A response that has not started 125 seconds after the request arrived ends with a `524`, and so does a streaming response that sends nothing for 125 seconds, which reaches the client as a truncated stream: an <xref:System.Net.Http.HttpIOException>. A response that sends something more often never times out, however long it runs, such as a streaming response with a <xref:Singulink.Net.Http.Api.Service.KeepAlivePingAttribute> of a shorter interval, or the completion of a chunked upload, which pings every 10 seconds by default. Cloudflare does not compress `application/jsonl` responses by default ([compression](https://developers.cloudflare.com/speed/optimization/content/compression/)), so their records reach the client as the service writes them.
+Cloudflare's Proxy Read Timeout, 125 seconds, is the longest time between two reads of a response from the service ([connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)), and only Enterprise zones can raise it, up to 6,000 seconds. Two kinds of response end with a `524`:
+
+- A response that has not started 125 seconds after the request arrived.
+- A streaming response that sends nothing for 125 seconds. It reaches the client as a truncated stream: an <xref:System.Net.Http.HttpIOException>.
+
+A response that sends something more often never times out, however long it runs. Examples are a streaming response with a <xref:Singulink.Net.Http.Api.Service.KeepAlivePingAttribute> of a shorter interval, and the completion of a chunked upload, which pings every 10 seconds by default. Cloudflare does not compress `application/jsonl` responses by default ([compression](https://developers.cloudflare.com/speed/optimization/content/compression/)), so their records reach the client as the service writes them.
 
 The Proxy Write Timeout, 30 seconds for sending data to the service, cannot be changed. Both timeouts end the request with a `524`.
 
@@ -258,7 +279,7 @@ Cloudflare does not cache JSON or HTML responses, but by default it caches respo
 
 #### Bot protection
 
-Bot Fight Mode can challenge requests of API clients and mobile apps, which clients other than browsers cannot answer, and WAF skip rules do not exempt requests from it: IP Access rules do ([Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/)). Super Bot Fight Mode can be skipped for requests with WAF skip rules.
+Bot Fight Mode can challenge requests of API clients and mobile apps, and clients other than browsers cannot answer the challenge. WAF skip rules do not exempt requests from it, but IP Access rules do ([Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/)). Super Bot Fight Mode can be skipped for requests with WAF skip rules.
 
 ## Further Reading
 

@@ -23,7 +23,7 @@ The libraries are available on NuGet. Install the packages that match your needs
 - `Singulink.Net.Http.Api.Service.Testing` - test helpers for services: a session context for testing code without a request (`TestSessionContext<TSessionToken>`) and a software passkey authenticator (`SoftwareAuthenticator`).
 - `Singulink.Net.Http.Api.Client` - the API client base class for any .NET platform, including browser, mobile and .NET Framework apps.
 - `Singulink.Net.Http.Api.Client.SignalR` - SignalR hub connections for API clients.
-- `Singulink.Net.Http.Api.Client.WinUI` - passkeys and session token storage in WinUI 3 and Uno Platform apps.
+- `Singulink.Net.Http.Api.Client.WinUI` - passkeys and session token storage in WinUI 3 and Uno Platform apps. Its major version follows Uno Platform's: 6.x supports Uno Platform 7 and 5.x supports Uno Platform 6.5+, and both work with the 5.x versions of the other packages.
 - `Singulink.Net.Http.Api.Client.Native` - installed with `Singulink.Net.Http.Api.Client.WinUI`, and has no public API.
 - `Singulink.Net.Http.Api` - the shared contracts referenced by both sides (exceptions, error codes, streaming format, hub definitions, JSON null handling, and the data contracts of the standard sign-in steps). Installed automatically as a dependency of the packages above, and referenced directly by data contract assemblies that declare hub contracts or use its data contracts.
 
@@ -38,8 +38,9 @@ Here are some additional links to get you started:
      api/index.md (in toc.yml it drops the landing page's API sidebar, a known docfx issue) or as api/ (docfx leaves that as a bare folder link). Link to a
      page of the guides or concepts, never to a toc.yml, which builds to a bare, unstyled toc.html. -->
 
-- [Getting Started](articles/guides/getting-started.md) - Visit here first for a quick walkthrough of a service and a client. It opens the guides: in-depth articles on sessions, exception handling, streaming, API clients, SignalR hubs, sign-in codes and passkeys, listed in the sidebar.
-- [Concepts](articles/concepts/architecture.md) - How the session token model, error format and streaming format work under the hood, starting with the architecture and conventions.
+- [What the Toolkit Does](articles/start/what-it-does.md) - What the toolkit decides for you, what it protects against, and which packages you need.
+- [Getting Started](articles/start/getting-started.md) - Visit here first for a walkthrough of a minimal service and client. It opens the Start Here section, followed by the guides on sessions, errors, streaming, API clients, SignalR hubs, sign-in, passkeys and uploads, listed in the sidebar.
+- [Reference](articles/concepts/architecture.md) - The exact behavior of sessions and uploads, and the wire formats, starting with the architecture and conventions.
 - [API Documentation](api/index.html) - Browse the fully documented API here.
 - [Chat on Discord](https://discord.gg/EkQhJFsBu6) - Have questions or want to discuss the library? This is the place for all Singulink project discussions.
 - [Github Repo](https://github.com/Singulink/Singulink.Net.Http.Api) - File issues, contribute pull requests or check out the code for yourself!

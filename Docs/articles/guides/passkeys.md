@@ -1,23 +1,23 @@
 <div class="article">
 
-# Passkeys
+# Passkeys on the Service
 
-This guide covers passkey (WebAuthn) sign-in with the `Singulink.Net.Http.Api.Service.Passkeys` package: setting it up, storing passkeys, writing the ceremony endpoints, and the hand-off page that native apps use to run passkeys in the system browser.
+This guide covers passkey (WebAuthn) sign-in with the `Singulink.Net.Http.Api.Service.Passkeys` package: setting it up, storing passkeys, writing the ceremony endpoints, and the passkey page that native apps use to run passkeys in the system browser.
 
 ### How passkeys work here
 
 Every passkey operation is a **ceremony** of two requests. The begin request returns WebAuthn options as JSON. The client passes them to the browser, which asks the user to unlock a passkey and returns a credential as JSON. The finish request sends the credential back, and the service verifies it.
 
-The package runs the ceremonies (verification is done by [Fido2NetLib](https://github.com/passwordless-lib/fido2-net-lib)) and keeps their state between the two requests in the short-lived store, so the finish request can reach any server. Your app keeps everything else: the endpoints and their data contracts, the passkey table, the wording users see and the rules about who may do what.
+The package runs the ceremonies, with [Fido2NetLib](https://github.com/passwordless-lib/fido2-net-lib) doing the verification. It keeps their state between the two requests in the short-lived store, so the finish request can reach any server. Your app keeps everything else: the endpoints and their data contracts, the passkey table, the wording users see and the rules about who may do what.
 
 Clients run WebAuthn in one of two ways:
 
 - **Browser apps** (including WebAssembly apps) call WebAuthn in their own page, using the shared `passkeys.js` module.
-- **Native apps** open the **hand-off page** in the system browser. The page runs WebAuthn and returns the credential to the app, which posts it to your API itself.
+- **Native apps** open the **passkey page** in the system browser. The page runs WebAuthn and returns the credential to the app, which posts it to your API itself.
 
 ## Setting Up
 
-The package's types are in the `Singulink.Net.Http.Api.Service.Passkeys` namespace, and its registration and mapping methods (`AddPasskeys` and `MapPasskeyPage`) in `Singulink.Net.Http.Api.Service`, like the toolkit's other registration methods. Sign-in codes, which a passkey sign-in continues with, are in `Singulink.Net.Http.Api.Service.SignIn`.
+The package's types are in the `Singulink.Net.Http.Api.Service.Passkeys` namespace, and its registration and mapping methods (`AddPasskeys` and `MapPasskeyPage`) are in `Singulink.Net.Http.Api.Service`, like the toolkit's other registration methods. Sign-in codes, which a passkey sign-in continues with, are in `Singulink.Net.Http.Api.Service.SignIn`.
 
 Register <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService> with your passkey store (see [Storing Passkeys](#storing-passkeys)) and the relying party settings:
 
@@ -60,9 +60,12 @@ services.AddSignInCodes(options => options.Lifetime = TimeSpan.FromMinutes(5));
 
 Passkeys belong to the relying party ID, so it must never change once users have passkeys. A ceremony can only run on a page whose host is the relying party ID or a subdomain of it: with `example.com`, pages on `example.com`, `app.example.com` and `api.example.com` all work.
 
-<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowedOrigins?displayProperty=nameWithType> are the exact origins of those pages: your web app, and the API host if it serves the hand-off page. Android apps that use the platform passkey APIs report an `android:apk-key-hash:...` origin, which can be added as is. With the relying party ID `localhost`, <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowLocalhostOrigins> accepts pages on `localhost` with any port, such as the changing ports of a development server, without listing them.
+<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowedOrigins?displayProperty=nameWithType> are the exact origins of those pages: your web app, and the API host if it serves the passkey page. Android apps that use the platform passkey APIs report an `android:apk-key-hash:...` origin, which can be added as is. With the relying party ID `localhost`, <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowLocalhostOrigins> accepts pages on `localhost` with any port, such as the changing ports of a development server, without listing them.
 
-The options are checked when the app starts: an allowed origin whose host is neither the relying party ID nor a subdomain of it fails startup, and <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowLocalhostOrigins> with a relying party ID other than `localhost` is logged as a warning, since browsers would not run ceremonies on those pages.
+The options are checked when the app starts:
+
+- An allowed origin whose host is neither the relying party ID nor a subdomain of it fails startup.
+- <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.AllowLocalhostOrigins> with a relying party ID other than `localhost` is logged as a warning, since browsers would not run ceremonies on those pages.
 
 These origins are a different list from the allowed origins of session handling and CORS (<xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddAllowedOrigins*>):
 
@@ -109,7 +112,7 @@ public class Passkey
 }
 ```
 
-The credential ID identifies a passkey across all users, which the unique index above enforces. The library looks passkeys up by credential ID, lists a user's passkeys, and saves what a passkey reports each time it is used, through an <xref:Singulink.Net.Http.Api.Service.Passkeys.IPasskeyStore> you implement. The store is resolved per request, so it can use your scoped database context:
+The credential ID identifies a passkey across all users, which the unique index above enforces. Through an <xref:Singulink.Net.Http.Api.Service.Passkeys.IPasskeyStore> that you implement, the library looks passkeys up by credential ID, lists a user's passkeys, and saves what a passkey reports each time it is used. The store is resolved per request, so it can use your scoped database context:
 
 ```csharp
 public sealed class PasskeyStore(AppDbContext db) : IPasskeyStore
@@ -144,13 +147,26 @@ The library never adds or removes passkeys: registration returns the new passkey
 
 #### User IDs
 
-User IDs are strings, so any key type works. The user ID becomes the passkey's WebAuthn user handle: authenticators store it with the passkey and return it when signing in. It must not contain personal information such as an email address or user name (the WebAuthn specification forbids it), must never change or be reused for another user, and must be 1 to 64 bytes in UTF-8 (<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyUser.MaxIdLength>).
+User IDs are strings, so any key type works. The user ID becomes the passkey's WebAuthn user handle: authenticators store it with the passkey and return it when signing in. The user ID:
 
-IDs are compared exactly, as strings and as UTF-8 bytes, so a non-string ID formatted another way, such as with another culture or another format than its passkeys were created with, is another user ID. The samples use `id.ToString(CultureInfo.InvariantCulture)`.
+- must not contain personal information such as an email address or user name (the WebAuthn specification forbids it);
+- must never change or be reused for another user;
+- must be 1 to 64 bytes in UTF-8 (<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyUser.MaxIdLength>).
+
+IDs are compared exactly, as strings and as UTF-8 bytes, so a non-string ID that is formatted differently from when its passkeys were created, such as with another culture or another format, is another user ID. The samples use `id.ToString(CultureInfo.InvariantCulture)`.
 
 ## Ceremony Endpoints
 
-The endpoints are yours. Each begin endpoint returns the started ceremony, a <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony> with its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Id>, its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.OptionsJson> and how long it can be finished (<xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime>, which is <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.CeremonyLifetime>). It is a data contract in the shared `Singulink.Net.Http.Api` package that clients read with the same type, like the contracts of a sign-in: <xref:Singulink.Net.Http.Api.DataContracts.BeginPasskeySignInCommand>, <xref:Singulink.Net.Http.Api.DataContracts.FinishPasskeySignInCommand> and the <xref:Singulink.Net.Http.Api.DataContracts.SignInCode> that a sign-in continues with, and <xref:Singulink.Net.Http.Api.DataContracts.FinishPasskeyCeremonyCommand>, which finishes a registration or verification (see [Data contracts](sign-in-codes.md#data-contracts)). Each finish endpoint takes the ceremony ID and the credential JSON. The setup sketches below use contracts of the app's own like these, which carry the app's setup ticket too:
+The endpoints are yours. They take and return the standard data contracts of the shared `Singulink.Net.Http.Api` package, which clients read and write with the same types (see [Data contracts](sign-in-codes.md#data-contracts)):
+
+| Contract | Use |
+| --- | --- |
+| <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony> | Returned by each begin endpoint: the started ceremony, with its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Id>, its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.OptionsJson> and how long it can be finished (<xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime>, which is <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.CeremonyLifetime>). |
+| <xref:Singulink.Net.Http.Api.DataContracts.BeginPasskeySignInCommand> and <xref:Singulink.Net.Http.Api.DataContracts.FinishPasskeySignInCommand> | The requests of a sign-in. |
+| <xref:Singulink.Net.Http.Api.DataContracts.SignInCode> | The sign-in code that a sign-in continues with. |
+| <xref:Singulink.Net.Http.Api.DataContracts.FinishPasskeyCeremonyCommand> | Finishes a registration or verification. |
+
+Each finish endpoint takes the ceremony ID and the credential JSON. The setup sketches below use contracts of the app's own like these, which carry the app's setup ticket too:
 
 ```csharp
 public record BeginSetupPasskeyCommand(string SetupTicket, string CodeChallenge);
@@ -161,7 +177,11 @@ public record FinishSetupPasskeyCommand(string SetupTicket, string CeremonyId, s
 
 A sign-in takes three requests: the client begins it with a PKCE code challenge, finishes it with the credential and the matching code verifier, and then exchanges the one-time sign-in code it receives for a session, with the same verifier. In between, the client can ask the user whether this is their own device and should stay signed in.
 
-Without a user, the browser offers every passkey for the relying party it can find, so users sign in without typing anything. With a user, the sign-in is limited to their passkeys, and its options list their passkeys' credential IDs. A sign-in begun for a user therefore tells whoever begins it whether the user has passkeys, and with a user found by email address, whether the address has an account, while one begun without a user tells nothing about any account. Finishing verifies the credential, saves what the passkey reported, and returns the passkey, its user and the code challenge the sign-in began with, which the sign-in code is bound to:
+Without a user, the browser offers every passkey for the relying party it can find, so users sign in without typing anything. With a user, the sign-in is limited to their passkeys, and its options list their passkeys' credential IDs.
+
+A sign-in begun for a user therefore tells whoever begins it whether the user has passkeys. If the user was found by email address, it also tells whether the address has an account. A sign-in begun without a user tells nothing about any account.
+
+Finishing verifies the credential, saves what the passkey reported, and returns the passkey, its user and the code challenge the sign-in began with, which the sign-in code is bound to:
 
 ```csharp
 app.MapPost("/sessions/passkey/options", async (BeginPasskeySignInCommand command, PasskeyService passkeys, AppDbContext db) => {
@@ -192,7 +212,7 @@ await apiClient.RedeemSignInCodeAsync(new(result.Code, pkce.Verifier, persistent
 
 Here `passkeys` is the client's <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator> (see [Passkeys in Client Apps](passkeys-client.md)). A service with nothing to ask between the two steps can sign the user in with <xref:Singulink.Net.Http.Api.Service.SessionContext`1.SignInAsync*?displayProperty=nameWithType> in the finish endpoint instead.
 
-<xref:Singulink.Net.Http.Api.Service.Passkeys.VerifiedPasskey.Attachment> on the service, and <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential.Attachment?displayProperty=nameWithType> on the client, tell whether the passkey was on the device itself or on another one (a phone used through a QR code, or a security key). It is reported by the browser, so it is not proof of where the passkey is.
+<xref:Singulink.Net.Http.Api.Service.Passkeys.VerifiedPasskey.Attachment> on the service, and <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential.Attachment?displayProperty=nameWithType> on the client, tell whether the passkey was on the device itself or on another one (a phone used through a QR code, or a security key). The browser reports it, so it is not proof of where the passkey is.
 
 ### Adding a passkey
 
@@ -229,11 +249,17 @@ app.MapPost("/passkeys", async (
 
 The methods that take a session token, such as <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.FinishRegistrationAsync*> and the <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyUser> constructor, use its <xref:Singulink.Net.Http.Api.Service.ISessionToken.UserId> as the user ID, and have overloads that take the user ID itself.
 
-The options list the user's passkeys as credentials to exclude, which asks the authenticator not to create a second passkey for the same user, so a browser reports `InvalidStateError` when the device already has one. With `excludeExistingPasskeys: false`, <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> leaves them out, and a device that has one of the user's passkeys creates a new one. Authenticators keep one discoverable passkey per user and relying party, so the new passkey replaces the one that the device, or its sync provider such as iCloud Keychain, held for the user, and the stored record of the replaced passkey no longer has a passkey behind it. A passkey that is already registered is rejected when the ceremony finishes.
+The options list the user's passkeys as credentials to exclude. That asks the authenticator not to create a second passkey for the same user, so a browser reports `InvalidStateError` when the device already has one. With `excludeExistingPasskeys: false`, <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> leaves them out, and a device that has one of the user's passkeys creates a new one.
+
+Authenticators keep one discoverable passkey per user and relying party. So the new passkey replaces the one that the device, or its sync provider such as iCloud Keychain, held for the user, and the stored record of the replaced passkey no longer has a passkey behind it. A passkey that is already registered is rejected when the ceremony finishes.
 
 #### Signing in after adding a passkey
 
-A registration can continue with a one-time sign-in code, as a sign-in does, for example when a new account's first passkey is created through a setup link and the user is not signed in yet. The client creates a <xref:Singulink.Net.Http.Api.Client.Pkce> and sends its challenge with the begin request. <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> binds the challenge to the ceremony, the registered passkey carries it as <xref:Singulink.Net.Http.Api.Service.Passkeys.RegisteredPasskey.CodeChallenge>, and once you have stored the passkey, <xref:Singulink.Net.Http.Api.Service.SignIn.PasskeySignInCodesExtensions.CreateAsync*> issues a sign-in code bound to it:
+A registration can continue with a one-time sign-in code, as a sign-in does, for example when a new account's first passkey is created through a setup link and the user is not signed in yet. The client creates a <xref:Singulink.Net.Http.Api.Client.Pkce> and sends its challenge with the begin request. Then:
+
+1. <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> binds the challenge to the ceremony.
+2. The registered passkey carries it as <xref:Singulink.Net.Http.Api.Service.Passkeys.RegisteredPasskey.CodeChallenge>.
+3. Once you have stored the passkey, <xref:Singulink.Net.Http.Api.Service.SignIn.PasskeySignInCodesExtensions.CreateAsync*> issues a sign-in code bound to it:
 
 ```csharp
 app.MapPost("/setup/passkey/options", async (BeginSetupPasskeyCommand command, PasskeyService passkeys, SetupTickets tickets, AppDbContext db) => {
@@ -256,7 +282,9 @@ app.MapPost("/setup/passkey", async (
 });
 ```
 
-The setup ticket is a state of the app's own in the short-lived store, such as the one in [The Short-Lived Store](sign-in-codes.md#the-short-lived-store). The finish endpoint takes it once the passkey is stored, so the ticket cannot add another passkey, while a registration that fails leaves it to try again. The client redeems the code with its verifier through the redeem endpoint described in [Sign-In Codes](sign-in-codes.md#sign-in-codes), so only the client that began the registration can sign in with it. <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> throws a <xref:Singulink.Net.Http.Api.BadRequestApiException> (`code-challenge-invalid`) for a malformed challenge, and <xref:Singulink.Net.Http.Api.Service.SignIn.PasskeySignInCodesExtensions.CreateAsync*> throws an <xref:System.InvalidOperationException> for a registration that began without one.
+The setup ticket is a state of the app's own in the short-lived store, such as the one in [Keeping State Between Requests](short-lived-store.md). The finish endpoint takes it once the passkey is stored, so the ticket cannot add another passkey, while a registration that fails leaves the ticket for another try.
+
+The client redeems the code with its verifier through the redeem endpoint described in [Sign-In Codes](sign-in-codes.md#sign-in-codes), so only the client that began the registration can sign in with it. <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginRegistrationAsync*> throws a <xref:Singulink.Net.Http.Api.BadRequestApiException> (`code-challenge-invalid`) for a malformed challenge, and <xref:Singulink.Net.Http.Api.Service.SignIn.PasskeySignInCodesExtensions.CreateAsync*> throws an <xref:System.InvalidOperationException> for a registration that began without one.
 
 ### Confirming it is the user
 
@@ -283,15 +311,21 @@ Ceremony failures are thrown as <xref:Singulink.Net.Http.Api.ApiException> types
 | `passkey-verification-failed` | Unauthorized or Validation | The credential failed verification. |
 | `passkey-already-registered` | Conflict | The new passkey is already registered. |
 
-The status depends on the ceremony. A sign-in's passkey authenticates the request, so a sign-in that fails is refused with a <xref:Singulink.Net.Http.Api.UnauthorizedApiException> (`401`). Verifications and registrations run in a signed-in session, which authenticates their requests, so a passkey that fails there is reported with a <xref:Singulink.Net.Http.Api.ValidationApiException> (`422`) and the same error code, so that it is not taken for a session that ended (see [Catching Errors on the Client](exception-handling.md#catching-errors-on-the-client)). A verification for a user without passkeys and a passkey that is already registered conflict with the current state, and are reported with a <xref:Singulink.Net.Http.Api.ConflictApiException> (`409`).
+The status depends on the ceremony:
+
+| Failure | Reported with | Why |
+| --- | --- | --- |
+| A sign-in that fails | <xref:Singulink.Net.Http.Api.UnauthorizedApiException> (`401`) | A sign-in's passkey authenticates the request. |
+| A passkey that fails in a verification or registration | <xref:Singulink.Net.Http.Api.ValidationApiException> (`422`), with the same error code | These run in a signed-in session, which authenticates their requests. A `401` there would be taken for a session that ended (see [Catching Errors on the Client](exception-handling.md#catching-errors-on-the-client)). |
+| A verification for a user without passkeys, or a passkey that is already registered | <xref:Singulink.Net.Http.Api.ConflictApiException> (`409`) | These conflict with the current state. |
 
 Fido2NetLib's description of why a credential failed verification is logged as a warning, and is not sent to the client.
 
 Malformed requests, such as a credential that is not valid JSON, throw <xref:Singulink.Net.Http.Api.BadRequestApiException>.
 
-## The Hand-off Page
+## Passkey Page
 
-Native apps cannot all run passkeys themselves, so they open the hand-off page in the system browser (through the platform's web authentication broker) with the options of a ceremony. The page runs the ceremony and navigates back to the app's callback address with the credential. It never calls an API: the app gets the options from your API and posts the credential back to it, with its own session where it has one. The same page therefore works for any app.
+Native apps cannot all run passkeys themselves, so they open the passkey page in the system browser (through the platform's web authentication broker) with the options of a ceremony. The page runs the ceremony and navigates back to the app's callback address with the credential. It never calls an API: the app gets the options from your API and posts the credential back to it, with its own session where it has one. The same page therefore works for any app.
 
 Map it with <xref:Singulink.Net.Http.Api.Service.PasskeyPageEndpointRouteBuilderExtensions.MapPasskeyPage*>, listing the custom schemes of your apps' callback addresses:
 
@@ -307,29 +341,9 @@ The page must be served from an origin that is in <xref:Singulink.Net.Http.Api.S
 - <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyPageOptions.AllowLoopbackRedirects> allows `http://127.0.0.1:{port}/...` and `http://[::1]:{port}/...` callback addresses on any port, which desktop apps listen on. It is on by default.
 - <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyPageOptions.AppName> is the name shown on the page. It defaults to the relying party name.
 
+How the app opens the page and what the page returns is described in [Passkey Page Protocol](../concepts/passkey-page-protocol.md).
+
 The page is sent with a strict content security policy (it loads only its own script and stylesheet and connects nowhere) and is never cached. It is excluded from API descriptions.
-
-### Protocol
-
-The app opens the page with the ceremony's options:
-
-```
-GET /passkey?op={get|create}&options={options}&redirect={callback}&state={state}
-```
-
-- `op` is `get` for a sign-in or verification and `create` for a registration.
-- `options` is the ceremony's <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.OptionsJson> in UTF-8, base64url encoded without padding.
-- `redirect` is the app's callback address. Unless it is allowed, the page shows an error and never navigates away.
-- `state` is an optional value of at most 256 characters, returned unchanged.
-
-The page shows a Continue button (some browsers only run WebAuthn after a tap) and a Cancel button. It then navigates to the callback address with these query parameters added:
-
-- on success, `state` and `credential`: the credential JSON in UTF-8, base64url encoded without padding;
-- on failure or cancel, `state`, `error` and `message`, where `error` is the name of the browser's error: `NotAllowedError`, `AbortError` (also used when the user cancels), `InvalidStateError` (the device already has a passkey for the user), `NotSupportedError`, `SecurityError`, `ConstraintError` or `UnknownError`.
-
-If the user closes the browser's passkey prompt, the page offers to try again instead of returning at once. An error that does not come from WebAuthn, such as options that cannot be read, returns to the app at once as `UnknownError`.
-
-Some browsers only hand an address to an app when the user taps a link, not when a script navigates to it. If the page is still showing 2 seconds after it navigated to the callback address, it shows a link that returns to the app with the same address. Once the page has been hidden after it navigated there, such as behind the app, it only says that the tab can be closed, and never offers the link again.
 
 ### Bind sign-ins to the app that started them
 
@@ -338,39 +352,21 @@ On phones, another app can register the same custom scheme and receive the callb
 > [!IMPORTANT]
 > The app creates a random code verifier, passes its S256 code challenge to <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginSignInAsync*>, and sends the verifier to <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.FinishSignInAsync*>. Only the app that holds the verifier can finish the sign-in. The challenge must come with the begin request: one that came with the credential could come from whoever intercepted it.
 
-A wrong or missing verifier fails the sign-in and uses up the ceremony. A sign-in code issued for the verified passkey is bound to the same challenge (<xref:Singulink.Net.Http.Api.Service.Passkeys.VerifiedPasskey.CodeChallenge>), so the app redeems it with the same verifier.
+The binding and its limit are described in [Binding Sign-Ins With PKCE](../concepts/passkey-page-protocol.md#binding-sign-ins-with-pkce).
 
-The binding stops an app that only receives the callback. It does not stop an app that registers the same scheme and begins a sign-in of its own: that app can open the page with the options of its own ceremony, the user sees your page and their passkey prompt as usual, and the credential returns to that app, which holds the verifier. The page cannot tell which app opened it. [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.6) describes this limit of custom schemes for OAuth on native apps.
-
-<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.RequireCodeChallenge> is `true` by default, so <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginSignInAsync*> rejects a sign-in without a valid challenge with a `400 Bad Request` (`code-challenge-invalid`), and a service cannot forget the binding. A service whose clients all run WebAuthn in their own web page, and never use the hand-off page, can set it to `false` and sign users in directly when the sign-in finishes.
+<xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyOptions.RequireCodeChallenge> is `true` by default, so <xref:Singulink.Net.Http.Api.Service.Passkeys.PasskeyService.BeginSignInAsync*> rejects a sign-in without a valid challenge with a `400 Bad Request` (`code-challenge-invalid`), and a service cannot forget the binding. A service whose clients all run WebAuthn in their own web page, and never use the passkey page, can set it to `false` and sign users in directly when the sign-in finishes.
 
 ## Browser Apps
 
-Browser apps run WebAuthn in their own page with the shared `passkeys.js` module (an ES module, also served by the hand-off page at `{pattern}/passkeys.js`). It exports:
+Browser apps run WebAuthn in their own page with the shared `passkeys.js` module (see [passkeys.js](../concepts/passkey-page-protocol.md#passkeysjs)).
 
-- `isSupported()`, which tells whether the browser supports passkeys;
-- `getCredential(optionsJson)` and `createCredential(optionsJson)`, which take the ceremony's options JSON and resolve to the credential JSON. They reject with an `Error` whose message is `"{error name}: {message}"`, such as `"NotAllowedError: ..."`.
-
-The `Singulink.Net.Http.Api.Client.WinUI` package includes the same module for Uno Platform WebAssembly apps and implements the client side of the hand-off page for native apps. See [Passkeys in Client Apps](passkeys-client.md).
-
-## Testing
-
-The `Singulink.Net.Http.Api.Service.Testing` package has <xref:Singulink.Net.Http.Api.Service.Testing.SoftwareAuthenticator>, which answers ceremonies as a browser with one passkey would: <xref:Singulink.Net.Http.Api.Service.Testing.SoftwareAuthenticator.Create*> takes the options JSON of a registration and returns the credential JSON, and <xref:Singulink.Net.Http.Api.Service.Testing.SoftwareAuthenticator.Get*> does the same for a sign-in or a verification:
-
-```csharp
-using var authenticator = new SoftwareAuthenticator("https://app.example.com");
-
-var ceremony = await passkeys.BeginRegistrationAsync(new PasskeyUser("42", "alex@example.com", "Alex Smith"));
-var registered = await passkeys.FinishRegistrationAsync("42", ceremony.Id, authenticator.Create(ceremony.OptionsJson));
-```
-
-Its properties set what the passkey reports, such as its signature counter, its backup flags and whether the user was verified. <xref:Singulink.Net.Http.Api.Service.Passkeys.VerifiedPasskey> and <xref:Singulink.Net.Http.Api.Service.Passkeys.RegisteredPasskey> have public constructors, so code that takes them can also be called without a ceremony.
+The `Singulink.Net.Http.Api.Client.WinUI` package includes the same module for Uno Platform WebAssembly apps and implements the client side of the passkey page for native apps. See [Passkeys in Client Apps](passkeys-client.md).
 
 ## Operating Notes
 
 These points concern deployment:
 
-- **Ceremony state is kept in the short-lived store** of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.SignIn> between the begin and finish requests, which is in memory unless you register another store. Services that run on several servers register a shared store, so that a ceremony begun on one server can finish on another; see [Running Multiple Servers](multiple-servers.md). With the memory store, a restart only fails ceremonies in progress, which users start again.
+- **Ceremony state is kept in the short-lived store** of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.SignIn> between the begin and finish requests. That store is in memory unless you register another one. Services that run on several servers register a shared store, so that a ceremony begun on one server can finish on another; see [Running Multiple Servers](multiple-servers.md). With the memory store, a restart only fails ceremonies in progress, which users start again.
 - **Begin endpoints** of sign-ins need no session, and each started ceremony is kept in the short-lived store until it expires (see [Rate Limiting](rate-limiting.md)).
 - **Signature counters** are checked and saved, which detects some cloned security keys. Most synced passkeys always report 0, which is normal.
 
@@ -379,8 +375,8 @@ These points concern deployment:
 Continue with these related articles:
 
 - [Sign-In Codes and Device Linking](sign-in-codes.md) - Redeeming the sign-in code for a session.
-- [Session Handling](session-handling.md) - Signing users in once their passkey is verified.
+- [Implementing Sessions](session-handling.md) - Signing users in once their passkey is verified.
 - [Building API Clients](api-clients.md) - Calling the ceremony endpoints from clients.
-- [Exception Handling](exception-handling.md) - How ceremony errors reach clients.
+- [Reporting and Catching Errors](exception-handling.md) - How ceremony errors reach clients.
 
 </div>

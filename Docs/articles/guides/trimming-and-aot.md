@@ -8,7 +8,7 @@ The packages are annotated for trimming and Native AOT. APIs that use reflection
 
 The <xref:Singulink.Net.Http.Api.Client.ApiClientBase> constructors that take an <xref:System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver> serialize with it. The others use reflection-based serialization and are annotated (see [Constructing a Client](api-clients.md#constructing-a-client)).
 
-Without reflection-based serialization, the resolver needs type info for every type that the client writes or reads as JSON, and a type without it throws a <xref:System.NotSupportedException> when it is written or read:
+Without reflection-based serialization, the resolver needs type info for every type that the client writes or reads as JSON. Writing or reading a type without it throws a <xref:System.NotSupportedException>. These types are:
 
 - The content of requests, other than an <xref:System.Net.Http.HttpContent> or a string, and the responses that are read as a type.
 - The items of streaming responses.
@@ -40,7 +40,7 @@ The other serializes tokens with reflection and <xref:System.Text.Json.JsonSeria
 
 #### Streaming responses
 
-Streamed items are serialized with the app's HTTP JSON options (`Microsoft.AspNetCore.Http.Json.JsonOptions`, configured with <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddApiJson*> or `ConfigureHttpJsonOptions`), using the type info of the endpoint's declared item type, as minimal APIs do for regular results. Minimal APIs also look up the type info of each endpoint's declared result type when the endpoints are built, so without reflection-based serialization, the options need type info for `IAsyncEnumerable<T>` of the item type as well as for the item type:
+Streamed items are serialized with the app's HTTP JSON options (`Microsoft.AspNetCore.Http.Json.JsonOptions`, configured with <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddApiJson*> or `ConfigureHttpJsonOptions`), using the type info of the endpoint's declared item type, as minimal APIs do for regular results. Minimal APIs also look up the type info of each endpoint's declared result type when the endpoints are built. So without reflection-based serialization, the options need type info for `IAsyncEnumerable<T>` of the item type as well as for the item type:
 
 ```csharp
 [JsonSerializable(typeof(SearchResultGroup))]
@@ -52,7 +52,7 @@ services.AddApiJson(AppJsonContext.Default);
 
 #### Chunked uploads
 
-<xref:Singulink.Net.Http.Api.Service.ChunkedUploadEndpointRouteBuilderExtensions.MapChunkedUpload*> builds the validator and the handler of an upload endpoint with `RequestDelegateFactory`, as `MapPost(string, Delegate)` builds an endpoint's handler, which the request delegate generator cannot replace for calls inside the toolkit. It is annotated, and upload endpoints are not supported in trimmed and Native AOT apps. <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddChunkedUploads*> and the upload stores are not annotated.
+<xref:Singulink.Net.Http.Api.Service.ChunkedUploadEndpointRouteBuilderExtensions.MapChunkedUpload*> builds the validator and the handler of an upload endpoint with `RequestDelegateFactory`, as `MapPost(string, Delegate)` builds an endpoint's handler. The request delegate generator cannot replace `RequestDelegateFactory` for calls inside the toolkit, so the method is annotated, and upload endpoints are not supported in trimmed and Native AOT apps. <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddChunkedUploads*> and the upload stores are not annotated.
 
 #### Passkeys
 
@@ -76,7 +76,7 @@ In apps without dynamic code, such as Native AOT apps, exceptions thrown while s
 
 Continue with these related articles:
 
-- [Session Handling](session-handling.md) - Implementing the token and the session store, and retrieving the session in endpoints.
+- [Implementing Sessions](session-handling.md) - Implementing the token and the session store, and retrieving the session in endpoints.
 - [Streaming Responses](streaming-responses.md) - Returning `IAsyncEnumerable<T>` from endpoints and consuming it on the client.
 - [Building API Clients](api-clients.md) - Serializer options, session persistence and platform behavior.
 

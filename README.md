@@ -53,7 +53,7 @@ These packages are part of our **Singulink Libraries** collection. Visit https:/
 Shared library referenced by both clients and services. It contains the parts of the conventions that both sides must agree on, and has no ASP.NET Core dependency so it can also be referenced by data contract projects:
 
 - The `ApiException` hierarchy (`BadRequestApiException`, `UnauthorizedApiException`, `NotFoundApiException`, `ValidationApiException`, `ServerErrorApiException` and more), thrown on the server and rethrown as the same type on the client.
-- The error codes of the errors the toolkit reports itself (`ApiErrorCodes`, `SignInErrorCodes` and `PasskeyErrorCodes`).
+- The error codes of the errors the toolkit reports itself (`ApiErrorCodes`, `SignInErrorCodes`, `PasskeyErrorCodes` and `UploadErrorCodes`).
 - The data contracts of the standard sign-in steps, which services and clients use as they are: passkey sign-in (`BeginPasskeySignInCommand`, `PasskeyCeremony`, `FinishPasskeySignInCommand`), passkey registration and verification (`FinishPasskeyCeremonyCommand`), sign-in codes (`SignInCode`, `RedeemSignInCodeCommand`) and device links (`StartDeviceLinkCommand`, `DeviceLinkStart`, `CheckDeviceLinkCommand`, `DeviceLinkStatus`, `ApproveDeviceLinkCommand`, `PendingDeviceLink`), and `PasskeyAttachment`.
 - The JSON null handling that services and clients apply to the app's serializer options (`ConfigureApiNullHandling`).
 - The `StreamingResponse` format and reader for streamed results.
@@ -89,7 +89,7 @@ Passkey (WebAuthn) sign-in for services, built on Fido2NetLib. The app keeps its
 - Sign-ins bound to the app with PKCE from the start, which can continue with a one-time sign-in code bound to the same challenge.
 - Storage through a small interface over the app's own table, with sign counters, backup state and last use saved automatically.
 - Ceremony state kept in the short-lived store, so a ceremony can finish on any server.
-- A hand-off page served by the API that native apps open in the system browser to run passkeys. It makes no API calls of its own.
+- A passkey page served by the API that native apps open in the system browser to run passkeys. It makes no API calls of its own.
 
 ### Singulink.Net.Http.Api.Service.Testing
 
@@ -97,6 +97,9 @@ Test helpers for services, which production apps don't reference:
 
 - `TestSessionContext<TSessionToken>`, a session context for testing code that takes one, without a request or a session store.
 - `SoftwareAuthenticator`, a software passkey authenticator that answers WebAuthn ceremonies as a browser would.
+- `TestUploadedFile`, an uploaded file for testing the handlers of chunked uploads without a request.
+- `FaultInjectionHandler`, a message handler that makes chosen requests fail as an unreliable network or service would, for testing API clients.
+- `UploadStoreContract`, which checks that an upload store keeps the guarantees that chunked uploads rely on.
 
 ### Singulink.Net.Http.Api.Client
 
@@ -140,7 +143,7 @@ Installed with `Singulink.Net.Http.Api.Client.WinUI`, and has no public API.
 
 ## Upgrading to 5.0
 
-Version 5.0 changes chunked uploads: finished uploads are kept apart from the open ones, files that fit in one chunk are uploaded directly, in one request, the limits of open uploads are counted in memory and can be set for each user, and how long a handler can run is an option of its own. Upload stores of apps change with it, and outcomes that 4.x stored are not kept. See [Upgrading to 5.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-5.html) for the full list of changes.
+Version 5.0 changes chunked uploads: finished uploads are kept apart from the open ones, files that fit in one chunk are uploaded directly, in one request, the limits of open uploads are counted in the short-lived store and can be set for each user, and how long a handler can run is an option of its own. Upload stores of apps change with it, and outcomes that 4.x stored are not kept. See [Upgrading to 5.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-5.html) for the full list of changes.
 
 ## Upgrading to 4.0
 

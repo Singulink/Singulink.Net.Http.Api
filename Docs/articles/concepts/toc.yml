@@ -1,14 +1,44 @@
 - name: Architecture and Conventions
   href: architecture.md
 
-- name: Session Token Model
-  href: session-token-model.md
+- name: Error Codes
+  href: error-codes.md
 
-- name: Error Response Format
-  href: error-format.md
+- name: Sessions
+  items:
+  - name: Session Lifecycle
+    href: session-token-model.md
 
-- name: Streaming Response Format
-  href: streaming-format.md
+  - name: Sessions on the Device
+    href: client-sessions.md
 
-- name: Upload Format
-  href: upload-format.md
+  - name: Hub Connections and Sessions
+    href: hub-connections.md
+
+- name: Uploads
+  items:
+  - name: How an Upload Runs
+    href: upload-runs.md
+
+  - name: Upload Limits, IDs and Expiry
+    href: upload-limits.md
+
+  - name: Directory Upload Store
+    href: directory-upload-store.md
+
+  - name: Client Retries and Recovery
+    href: upload-client-recovery.md
+
+- name: Wire Formats
+  items:
+  - name: Error Response Format
+    href: error-format.md
+
+  - name: Streaming Response Format
+    href: streaming-format.md
+
+  - name: Upload Format
+    href: upload-format.md
+
+  - name: Passkey Page Protocol
+    href: passkey-page-protocol.md

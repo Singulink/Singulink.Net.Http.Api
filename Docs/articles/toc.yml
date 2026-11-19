@@ -1,7 +1,12 @@
+- name: Start Here
+  href: start/toc.yml
+
 - name: Guides
   href: guides/toc.yml
 
-- name: Concepts
+# The Reference section keeps the folder concepts/, which it had as the Concepts section: the readmes of published packages (Singulink.Cryptography.Pwned
+# and Singulink.Net.IPLocation) link concepts/error-format.html, and those links can't be changed in releases that are already out.
+- name: Reference
   href: concepts/toc.yml
 
 - name: Upgrading

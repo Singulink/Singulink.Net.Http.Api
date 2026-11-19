@@ -8,12 +8,17 @@
 
 The client's passkey support is in these packages:
 
-- `Singulink.Net.Http.Api.Client.WinUI`, a library for Windows App SDK (WinUI 3) apps and for Uno Platform apps on WebAssembly, iOS, Android and desktop, has the authenticator, <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator>, and the loopback web authentication broker for Uno Platform desktop apps.
-- `Singulink.Net.Http.Api.Client.Native` is installed with the WinUI package, and has no public API.
-- `Singulink.Net.Http.Api.Client`, which has no UI framework dependency, has the interface that the authenticator implements, <xref:Singulink.Net.Http.Api.Client.Passkeys.IPasskeyAuthenticator>, and the types it uses: <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential>, <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason> and <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorException>. It also has <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1> and the <xref:Singulink.Net.Http.Api.Client.Pkce> helper used for sign-in.
-- The shared `Singulink.Net.Http.Api` package has <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment> and <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony>.
+| Package | Has |
+| --- | --- |
+| `Singulink.Net.Http.Api.Client.WinUI` | A library for Windows App SDK (WinUI 3) apps and for Uno Platform apps on WebAssembly, iOS, Android and desktop: the authenticator, <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator>, and the loopback web authentication broker for Uno Platform desktop apps. |
+| `Singulink.Net.Http.Api.Client.Native` | No public API. It is installed with the WinUI package. |
+| `Singulink.Net.Http.Api.Client` | No UI framework dependency. The interface that the authenticator implements, <xref:Singulink.Net.Http.Api.Client.Passkeys.IPasskeyAuthenticator>, and the types it uses: <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential>, <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason> and <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorException>. Also <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1> and the <xref:Singulink.Net.Http.Api.Client.Pkce> helper used for sign-in. |
+| `Singulink.Net.Http.Api` | <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment> and <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony>. |
 
-The passkey types are in the `Singulink.Net.Http.Api.Client.Passkeys` namespace, and the loopback web authentication broker and <xref:Singulink.Net.Http.Api.Client.Pkce> are in `Singulink.Net.Http.Api.Client`. The service side, which runs the ceremonies and serves the passkey page, is in `Singulink.Net.Http.Api.Service.Passkeys`; see [Passkeys](passkeys.md).
+> [!NOTE]
+> `Singulink.Net.Http.Api.Client.WinUI` is versioned apart from the others, and its major version follows Uno Platform's: 6.x supports Uno Platform 7 and 5.x supports Uno Platform 6.5+. Both work with the 5.x versions of the other packages.
+
+The passkey types are in the `Singulink.Net.Http.Api.Client.Passkeys` namespace, and the loopback web authentication broker and <xref:Singulink.Net.Http.Api.Client.Pkce> are in `Singulink.Net.Http.Api.Client`. The service side, which runs the ceremonies and serves the passkey page, is in `Singulink.Net.Http.Api.Service.Passkeys`; see [Passkeys on the Service](passkeys.md).
 
 ## How It Works
 
@@ -43,7 +48,11 @@ var passkeys = new PasskeyAuthenticator(new PasskeyAuthenticatorOptions
 ```
 
 - <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.PageUri> is required everywhere except WebAssembly. It must use HTTPS, except for loopback hosts, where HTTP is accepted.
-- <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CallbackUri> is used on iOS and Android, and must have a custom scheme: setting one that browsers handle themselves, such as `https`, throws <xref:System.ArgumentException>. If it isn't set, the web authentication broker's default callback address is used: Uno Platform's `WinRTFeatureConfiguration.WebAuthenticationBroker.DefaultReturnUri` if it is set, otherwise the app's first custom scheme followed by `:/authentication-callback`, with no host (see [iOS](#ios) and [Android](#android)). Android apps whose callback activity filters on a host, like the one below, must set `CallbackUri` or `DefaultReturnUri`. Desktop apps always use a loopback address.
+- <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CallbackUri> is used on iOS and Android, and must have a custom scheme: setting one that browsers handle themselves, such as `https`, throws <xref:System.ArgumentException>. If it isn't set, the web authentication broker's default callback address is used (see [iOS](#ios) and [Android](#android)):
+  - Uno Platform's `WinRTFeatureConfiguration.WebAuthenticationBroker.DefaultReturnUri`, if it is set;
+  - otherwise the app's first custom scheme followed by `:/authentication-callback`, with no host.
+
+  Android apps whose callback activity filters on a host, like the one below, must set `CallbackUri` or `DefaultReturnUri`. Desktop apps always use a loopback address.
 - <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.PrefersEphemeralWebBrowserSession> applies to iOS; see [iOS](#ios).
 - <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CompletedMessage>, <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.Timeout> and <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.StartTimeout> apply to desktop; see [Desktop](#desktop).
 
@@ -51,7 +60,7 @@ A WebAssembly-only app can use the parameterless constructor.
 
 <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator.IsSupported> is false in browsers without WebAuthn support.
 
-<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator.PrepareAsync*> loads what operations need ahead of time: on WebAssembly, the library's script, which the first operation loads otherwise. It does nothing on other platforms. Browsers such as Safari only allow a WebAuthn operation shortly after a user action such as a click, and loading the script in between can take longer than that:
+<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator.PrepareAsync*> loads what operations need ahead of time. On WebAssembly, that is the library's script, which the first operation loads otherwise. It does nothing on other platforms. Browsers such as Safari only allow a WebAuthn operation shortly after a user action such as a click, and loading the script in between can take longer than that:
 
 ```csharp
 try
@@ -92,7 +101,7 @@ public Task<SignInCode> FinishPasskeySignInAsync(FinishPasskeySignInCommand comm
     PostAsync<SignInCode>("sessions/passkey", command, cancellationToken);
 ```
 
-`RedeemSignInCodeAsync` also creates the client's child client for the signed-in user from the response (see [Signing In and Restoring a Session](api-clients.md#signing-in-and-restoring-a-session)). The code is the same on every platform, WebAssembly included. The ceremony is a <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony>, which can be finished for its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime> after the service started it. The time the person spends in the browser's prompt counts toward it, and a ceremony that is finished later fails with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.CeremonyExpired?displayProperty=nameWithType>.
+`RedeemSignInCodeAsync` also creates the client's child client for the signed-in user from the response (see [Signing In and Restoring a Session](api-clients.md#signing-in-and-restoring-a-session)). The code is the same on every platform, WebAssembly included. The ceremony is a <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony>, which can be finished within its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime> after the service started it. The time the person spends in the browser's prompt counts toward it, and a ceremony that is finished later fails with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.CeremonyExpired?displayProperty=nameWithType>.
 
 ### Passkeys that were removed
 
@@ -108,11 +117,17 @@ catch (ApiException ex) when (ex.ErrorCode == PasskeyErrorCodes.NotRegistered)
 
 On WebAssembly it uses the WebAuthn Signal API (`PublicKeyCredential.signalUnknownCredential`) in browsers that have it. It does nothing in other browsers and on the platforms that use the passkey page, and ignores failures.
 
-Only `NotRegistered` means that the relying party doesn't know the passkey. A passkey that is registered to another user, offered in a verification of the signed-in user or a sign-in started for a user, is rejected with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.WrongAccount?displayProperty=nameWithType> instead, and the relying party does know it.
+Only `NotRegistered` means that the relying party doesn't know the passkey. A passkey that is registered to another user is rejected with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.WrongAccount?displayProperty=nameWithType> instead, when it is offered in a verification of the signed-in user or in a sign-in started for a user. The relying party does know that passkey.
 
 ### Attachment
 
-<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential.Attachment> tells where the passkey was, as reported by the browser: <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.Platform> for a passkey on the device itself (including one synced to it), <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.CrossPlatform> for one on another device, such as a phone used through a QR code or a security key, and <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.Unknown> when the browser didn't say. It is the same on WebAssembly and with the passkey page.
+<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential.Attachment> tells where the passkey was, as reported by the browser. It is the same on WebAssembly and with the passkey page:
+
+| Value | The passkey was |
+| --- | --- |
+| <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.Platform> | On the device itself, including one synced to it. |
+| <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.CrossPlatform> | On another device, such as a phone used through a QR code or a security key. |
+| <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment.Unknown> | Not known: the browser didn't say. |
 
 <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCredential.FromJson*?displayProperty=nameWithType> creates a credential from its WebAuthn JSON with the attachment that the JSON reports, as the authenticator does.
 
@@ -140,11 +155,11 @@ await sessionClient.FinishPasskeyRegistrationAsync(new(ceremony.Id, credential.J
 
 `FinishPasskeyRegistrationAsync` stands for the client's method for the app's endpoint that finishes the registration, which sends the standard <xref:Singulink.Net.Http.Api.DataContracts.FinishPasskeyCeremonyCommand> (see [Adding a passkey](passkeys.md#adding-a-passkey)).
 
-The creation options list the user's existing passkeys, unless the service leaves them out (see [Passkeys](passkeys.md)), so an authenticator that already has one fails with <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.AlreadyOnAuthenticator?displayProperty=nameWithType>. A new credential whose passkey the service already has registered is rejected by the service instead, with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.AlreadyRegistered?displayProperty=nameWithType> (a `409`).
+The creation options list the user's existing passkeys, unless the service leaves them out (see [Passkeys on the Service](passkeys.md)), so an authenticator that already has one fails with <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.AlreadyOnAuthenticator?displayProperty=nameWithType>. The service rejects a new credential whose passkey it already has registered, with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.AlreadyRegistered?displayProperty=nameWithType> (a `409`).
 
 ## Beginning Ceremonies Ahead of Time
 
-<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1> begins a ceremony on the service before the person's action that shows its prompt, so that the prompt can follow the action right away. It takes a delegate that begins the ceremony and one that gets the <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony> from what the first returns, which can be a type of the app's own that also holds what the app needs to finish the ceremony, such as the PKCE pair of a sign-in:
+<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1> begins a ceremony on the service before the person's action that shows its prompt, so that the prompt can follow the action right away. It takes two delegates: one that begins the ceremony, and one that gets the <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony> from what the first returns. What the first returns can be a type of the app's own that also holds what the app needs to finish the ceremony, such as the PKCE pair of a sign-in:
 
 ```csharp
 private sealed record StartedSignIn(PasskeyCeremony Ceremony, Pkce Pkce);
@@ -177,13 +192,24 @@ private async Task<StartedSignIn> BeginSignInAsync(CancellationToken cancellatio
 }
 ```
 
-<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.Prefetch*> begins a ceremony in the background, unless one that can still be used was begun. A failure isn't reported: <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.RunAsync*> then begins the ceremony itself and throws its failure. <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.RunAsync*> shows the prompt with the begun ceremony and sends the credential with the delegate that finishes the ceremony:
+<xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.Prefetch*> begins a ceremony in the background, unless it already began one that can still be used. A failure isn't reported: <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.RunAsync*> then begins the ceremony itself and throws its failure. <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.RunAsync*> shows the prompt with the begun ceremony and sends the credential with the delegate that finishes the ceremony:
 
-- A ceremony whose prompt fails or is cancelled is kept for the next try.
-- A ceremony whose credential was sent is not used again, since sending it ends the ceremony on the service. When sending fails, a new ceremony is begun in the background for the next try.
-- A ceremony is begun again once it is in the last fifth of its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime>, counted from when it was received, so that the credential reaches the service before the ceremony expires there.
+| Case | The begun ceremony |
+| --- | --- |
+| The prompt fails or is cancelled | Is kept for the next try. |
+| The credential was sent | Is not used again, since sending it ends the ceremony on the service. When sending fails, a new ceremony is begun in the background for the next try. |
+| It is in the last fifth of its <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony.Lifetime>, counted from when it was received | Is begun again, so that the credential reaches the service before the ceremony expires there. |
 
-When sending the credential fails for a reason that may not last (see <xref:Singulink.Net.Http.Api.Client.ApiFailures.IsTransient*?displayProperty=nameWithType>) or is cancelled, the next try sends the same credential again instead of showing the prompt, while its ceremony can still be used. For a passkey creation, that keeps a retry from creating a second passkey, which would leave the first one in the password manager without an account if its credential never arrived. <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.DiscardUnsentCredential*> discards the credential, so that the next try shows the prompt again, such as for a sign-in that may use another passkey. The service may have received the credential although its answer was lost, in which case it ended the ceremony, and the credential that is sent again fails with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.CeremonyExpired?displayProperty=nameWithType>. <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.ResentCredential> tells whether the last try sent a credential again.
+#### Sending a credential again
+
+When sending the credential fails for a reason that may not last (see <xref:Singulink.Net.Http.Api.Client.ApiFailures.IsTransient*?displayProperty=nameWithType>) or is cancelled, the next try sends the same credential again instead of showing the prompt, as long as its ceremony can still be used. For a passkey creation, that keeps a retry from creating a second passkey. A second passkey would leave the first one in the password manager without an account if its credential never arrived.
+
+| Member | Does |
+| --- | --- |
+| <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.DiscardUnsentCredential*> | Discards the credential, so that the next try shows the prompt again, such as for a sign-in that may use another passkey. |
+| <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyCeremonyPrefetch`1.ResentCredential> | Tells whether the last try sent a credential again. |
+
+The service may have received the credential although its answer was lost. In that case it ended the ceremony, and the credential that is sent again fails with <xref:Singulink.Net.Http.Api.PasskeyErrorCodes.CeremonyExpired?displayProperty=nameWithType>.
 
 ## Handling Errors
 
@@ -253,7 +279,7 @@ By default the passkey page opens in an ephemeral browser session, which shares 
 
 ### Android
 
-Add an activity that receives the callback. It derives from Uno's `WebAuthenticationBrokerActivityBase` and must have an intent filter that matches the callback address's scheme and host. The web authentication broker's default callback address is the first scheme of such an activity followed by `:/authentication-callback`, with no host, so an activity that filters on a host, like this one, needs <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CallbackUri> (here `myapp://passkey`) or Uno's `DefaultReturnUri` set:
+Add an activity that receives the callback. It derives from Uno's `WebAuthenticationBrokerActivityBase` and must have an intent filter that matches the callback address's scheme and host. The web authentication broker's default callback address is the first scheme of such an activity followed by `:/authentication-callback`, with no host. So an activity that filters on a host, like this one, needs <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CallbackUri> (here `myapp://passkey`) or Uno's `DefaultReturnUri` set:
 
 ```csharp
 using Android.App;
@@ -284,7 +310,20 @@ Uno's web authentication broker opens the passkey page in a Custom Tab. On Andro
 
 ### Desktop
 
-Nothing needs to be set up, in Uno Platform desktop apps or in Windows App SDK apps. The authenticator opens a short address on its loopback listener in the default browser (`http://127.0.0.1:{port}/start`), which redirects to the passkey page, and receives the result on a loopback address, which the passkey page must allow. Once the passkey page returns, the browser shows <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CompletedMessage>. If the browser doesn't open the start address within <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.StartTimeout> (30 seconds by default), the operation fails with <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.PageNotOpened>. If the browser doesn't return within <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.Timeout> (by default 5 minutes, or Uno's `WinRTFeatureConfiguration.WebAuthenticationBroker.AuthenticationTimeout` in Uno Platform apps), it fails with <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.TimedOut>:
+Nothing needs to be set up, in Uno Platform desktop apps or in Windows App SDK apps. The authenticator works like this:
+
+1. It opens a short address on its loopback listener in the default browser (`http://127.0.0.1:{port}/start`), which redirects to the passkey page.
+2. It receives the result on a loopback address, which the passkey page must allow.
+3. Once the passkey page returns, the browser shows <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.CompletedMessage>.
+
+The operation fails in two cases:
+
+| Case | Fails with |
+| --- | --- |
+| The browser doesn't open the start address within <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.StartTimeout> (30 seconds by default). | <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.PageNotOpened> |
+| The browser doesn't return within <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticatorOptions.Timeout> (by default 5 minutes, or Uno's `WinRTFeatureConfiguration.WebAuthenticationBroker.AuthenticationTimeout` in Uno Platform apps). | <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyErrorReason.TimedOut> |
+
+For example:
 
 ```csharp
 var passkeys = new PasskeyAuthenticator(new PasskeyAuthenticatorOptions
@@ -305,17 +344,17 @@ The provider's <xref:Singulink.Net.Http.Api.Client.LoopbackWebAuthenticationBrok
 
 The authenticator doesn't go through the provider. It runs the same flow itself, with the settings of its options, whether or not the provider is registered, so passkey operations behave the same in Uno Platform desktop apps and Windows App SDK apps.
 
-A web authentication broker provider of another kind that an Uno Platform app registers runs the authenticator's operations instead, and the options' hand-off settings don't apply to it.
+When an Uno Platform app registers a web authentication broker provider of another kind, that provider runs the authenticator's operations instead, and the options' settings for the passkey page don't apply to it.
 
-### The passkey page
+### Passkey page
 
-The passkey page only redirects to addresses it allows: the app's custom scheme for iOS and Android, such as `myapp:`, and loopback addresses for desktop. Configure both when mapping the page on the service; see [Passkeys](passkeys.md).
+The passkey page only redirects to addresses it allows: the app's custom scheme for iOS and Android, such as `myapp:`, and loopback addresses for desktop. Configure both when mapping the page on the service; see [Passkeys on the Service](passkeys.md).
 
 ## Next Steps
 
 Continue with these related articles:
 
-- [Passkeys](passkeys.md) - The service side: ceremonies, passkey storage and the passkey page.
+- [Passkeys on the Service](passkeys.md) - The service side: ceremonies, passkey storage and the passkey page.
 - [Building API Clients](api-clients.md) - The API client that posts the credentials.
 
 </div>

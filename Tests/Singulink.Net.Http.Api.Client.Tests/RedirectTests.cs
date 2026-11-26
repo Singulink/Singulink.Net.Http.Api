@@ -41,10 +41,10 @@ public sealed class RedirectTests
     [TestMethod]
     public async Task SetCookieOnRedirect_IsPickedUp()
     {
-        using var host = new RawHttpServer(IPAddress.Loopback, head => head.StartsWith("GET /landing", StringComparison.Ordinal) ?
-            "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n" :
-            "HTTP/1.1 307 Temporary Redirect\r\nLocation: /landing\r\nSet-Cookie: __Host-session-token=refreshed; path=/\r\n" +
-            "Connection: close\r\nContent-Length: 0\r\n\r\n");
+        using var host = new RawHttpServer(IPAddress.Loopback, head => head.StartsWith("GET /landing", StringComparison.Ordinal)
+            ? "HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"
+            : "HTTP/1.1 307 Temporary Redirect\r\nLocation: /landing\r\nSet-Cookie: __Host-session-token=refreshed; path=/\r\n" +
+                "Connection: close\r\nContent-Length: 0\r\n\r\n");
 
         var client = CreateClient(host.BaseAddress, "saved-token");
 

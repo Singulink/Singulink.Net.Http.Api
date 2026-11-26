@@ -17,8 +17,10 @@ internal sealed class UploadRequestBinding(UploadRequest request, JsonElement? c
 
     public static UploadRequestBinding Get(HttpContext context)
     {
-        return context.Items.TryGetValue(Key, out object? value) && value is UploadRequestBinding binding ? binding : throw new InvalidOperationException(
-            $"{nameof(UploadRequest)} parameters are only bound in the validators of chunked uploads (see MapChunkedUpload).");
+        return context.Items.TryGetValue(Key, out object? value) && value is UploadRequestBinding binding
+            ? binding
+            : throw new InvalidOperationException(
+                $"{nameof(UploadRequest)} parameters are only bound in the validators of chunked uploads (see MapChunkedUpload).");
     }
 
     public void Set(HttpContext context) => context.Items[Key] = this;

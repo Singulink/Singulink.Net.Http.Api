@@ -245,8 +245,9 @@ internal sealed class HandlerInvocation
 
     public static HandlerInvocation Get(HttpContext context)
     {
-        return context.Items.TryGetValue(Key, out object? value) && value is HandlerInvocation invocation ? invocation :
-            throw new InvalidOperationException("The validator or handler of a chunked upload was called outside of its request.");
+        return context.Items.TryGetValue(Key, out object? value) && value is HandlerInvocation invocation
+            ? invocation
+            : throw new InvalidOperationException("The validator or handler of a chunked upload was called outside of its request.");
     }
 
     public static HandlerInvocation Start(HttpContext context)

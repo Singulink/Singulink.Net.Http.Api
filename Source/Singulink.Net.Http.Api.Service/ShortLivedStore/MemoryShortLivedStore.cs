@@ -351,8 +351,9 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
             if (_value is null)
                 return _count;
 
-            return long.TryParse(_value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long count) ?
-                count : throw new InvalidOperationException("The key holds a value that is not a count.");
+            return long.TryParse(_value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long count)
+                ? count
+                : throw new InvalidOperationException("The key holds a value that is not a count.");
         }
     }
 }

@@ -30,7 +30,8 @@ public sealed class UploadTests
 
         var requests = service.Requests;
         requests.Select(r => r.Kind).ShouldBe([
-            UploadRequestKind.Create, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete]);
+            UploadRequestKind.Create, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete,
+        ]);
 
         requests[0].Uri.PathAndQuery.ShouldBe("/v1/files/uploads?folderId=5");
         requests[0].ContentType.ShouldBe("application/json");
@@ -120,7 +121,8 @@ public sealed class UploadTests
 
         service.SingleUpload.Text.ShouldBe(Content);
         service.Requests.Select(r => r.Kind).Skip(2).ShouldBe([
-            UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete]);
+            UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete,
+        ]);
     }
 
     [TestMethod]
@@ -552,7 +554,8 @@ public sealed class UploadTests
 
         progress.Reports.ShouldBe([
             new(64 * KiB, 200 * KiB, false), new(128 * KiB, 200 * KiB, false), new(160 * KiB, 200 * KiB, false), new(200 * KiB, 200 * KiB, false),
-            new(200 * KiB, 200 * KiB, true)]);
+            new(200 * KiB, 200 * KiB, true),
+        ]);
     }
 
     [TestMethod]
@@ -1044,7 +1047,8 @@ public sealed class UploadTests
         result.Name.ShouldBe(Content);
         service.Requests.Select(r => r.Kind).ShouldBe([
             UploadRequestKind.Create, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete,
-            UploadRequestKind.Status, UploadRequestKind.Chunk, UploadRequestKind.Complete]);
+            UploadRequestKind.Status, UploadRequestKind.Chunk, UploadRequestKind.Complete,
+        ]);
 
         service.RequestsOf(UploadRequestKind.Chunk).Last().ContentRange!.ToString().ShouldBe("bytes 4-7/10");
 
@@ -1053,8 +1057,9 @@ public sealed class UploadTests
         opened.Count.ShouldBe(2);
         opened[1].IsDisposed.ShouldBeTrue();
 
-        progress.Reports.ShouldBe([new(4, 10, false), new(8, 10, false), new(10, 10, false), new(10, 10, true), new(6, 10, false), new(10, 10, false),
-            new(10, 10, true)]);
+        progress.Reports.ShouldBe([
+            new(4, 10, false), new(8, 10, false), new(10, 10, false), new(10, 10, true), new(6, 10, false), new(10, 10, false), new(10, 10, true),
+        ]);
     }
 
     [TestMethod]

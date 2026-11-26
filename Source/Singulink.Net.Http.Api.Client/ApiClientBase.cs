@@ -314,7 +314,8 @@ public abstract partial class ApiClientBase
             '\\' => '/',
             >= ' ' and <= '~' => c,
             _ => '?',
-        })]);
+        }),
+        ]);
 
         return os.Length > 0 ? $"{productName}/{productVersion} ({os})" : $"{productName}/{productVersion}";
     }

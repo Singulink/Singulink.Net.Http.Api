@@ -353,7 +353,8 @@ public sealed class DirectUploadClientTests
 
         var requests = service.Requests;
         requests.Select(r => r.Kind).ShouldBe([
-            UploadRequestKind.Direct, UploadRequestKind.Complete, UploadRequestKind.Status, UploadRequestKind.Chunk, UploadRequestKind.Complete]);
+            UploadRequestKind.Direct, UploadRequestKind.Complete, UploadRequestKind.Status, UploadRequestKind.Chunk, UploadRequestKind.Complete,
+        ]);
 
         requests[1].Uri.PathAndQuery.ShouldBe($"/v1/files/uploads/{service.SingleUpload.Id}/complete");
         requests[3].ContentRange!.ToString().ShouldBe("bytes 0-9/10");
@@ -861,7 +862,7 @@ public sealed class DirectUploadClientTests
             }
         }
 
-        private sealed class SlowConnection(SlowBodyHandler handler, CancellationToken cancellationToken) : Stream
+        private sealed class SlowConnection(SlowBodyHandler handler, CancellationToken requestCancellationToken) : Stream
         {
             public override bool CanRead => false;
 
@@ -885,11 +886,11 @@ public sealed class DirectUploadClientTests
 
             public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count).GetAwaiter().GetResult();
 
-            public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken writeCancellationToken)
+            public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             {
                 for (int sent = 0; sent < count; sent += 64 * 1024)
                 {
-                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, writeCancellationToken);
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(requestCancellationToken, cancellationToken);
                     await Task.Delay(TimeSpan.FromMilliseconds(200), linked.Token);
                     Interlocked.Add(ref handler._bytesSent, Math.Min(64 * 1024, count - sent));
                 }

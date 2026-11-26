@@ -855,8 +855,9 @@ public sealed class ApiHubConnection : IAsyncDisposable
         {
             // A connection that was lost while its confirmation was awaited closes with the error that it was lost with (see OnReconnectingAsync).
             var closeReason = _lostBeforeConfirmation ?? translatedError;
-            closeError = closeReason ?? (_stopRequested ? new OperationCanceledException("The connection was stopped before the hub accepted it.") :
-                new IOException("The connection closed before the hub accepted it."));
+            closeError = closeReason ?? (_stopRequested
+                ? new OperationCanceledException("The connection was stopped before the hub accepted it.")
+                : new IOException("The connection closed before the hub accepted it."));
 
             _lostBeforeConfirmation = null;
             _connected = false;
@@ -989,11 +990,13 @@ public sealed class ApiHubConnection : IAsyncDisposable
             try
             {
                 var delay = GetRestartDelay(failedAttempts, lastError);
-                using var delayCancellation = delay > TimeSpan.Zero && sessionStart is not null ?
-                    CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
+                using var delayCancellation = delay > TimeSpan.Zero && sessionStart is not null
+                    ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
+                    : null;
 
-                var delayed = delay > TimeSpan.Zero ?
-                    Task.Delay(delay, _timeProvider, delayCancellation?.Token ?? cancellationToken) : Task.CompletedTask;
+                var delayed = delay > TimeSpan.Zero
+                    ? Task.Delay(delay, _timeProvider, delayCancellation?.Token ?? cancellationToken)
+                    : Task.CompletedTask;
 
                 bool sessionStarted = false;
                 bool cued = false;

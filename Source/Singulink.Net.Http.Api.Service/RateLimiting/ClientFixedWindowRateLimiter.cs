@@ -111,9 +111,9 @@ internal sealed class ClientFixedWindowRateLimiter : RateLimiter
 
         try
         {
-            count = permitCount is 0 ?
-                ParseCount(_memoryStore.Get(window.Key)) :
-                _memoryStore.Increment(window.Key, permitCount, window.KeyLifetime);
+            count = permitCount is 0
+                ? ParseCount(_memoryStore.Get(window.Key))
+                : _memoryStore.Increment(window.Key, permitCount, window.KeyLifetime);
         }
         catch (ServiceUnavailableApiException ex)
         {
@@ -139,9 +139,9 @@ internal sealed class ClientFixedWindowRateLimiter : RateLimiter
 
                 try
                 {
-                    count = permitCount is 0 ?
-                        ParseCount(await _store.GetAsync(window.Key, cancellationToken)) :
-                        await _store.IncrementAsync(window.Key, permitCount, window.KeyLifetime, cancellationToken);
+                    count = permitCount is 0
+                        ? ParseCount(await _store.GetAsync(window.Key, cancellationToken))
+                        : await _store.IncrementAsync(window.Key, permitCount, window.KeyLifetime, cancellationToken);
                 }
                 catch (ServiceUnavailableApiException ex)
                 {

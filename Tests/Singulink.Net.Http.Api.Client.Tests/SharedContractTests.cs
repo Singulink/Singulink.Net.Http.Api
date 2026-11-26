@@ -105,7 +105,8 @@ public sealed class SharedContractTests
     {
         string[] codes = [.. new[] { typeof(ApiErrorCodes), typeof(SignInErrorCodes), typeof(PasskeyErrorCodes) }
             .SelectMany(t => t.GetFields())
-            .Select(f => (string)f.GetRawConstantValue()!)];
+            .Select(f => (string)f.GetRawConstantValue()!),
+        ];
 
         codes.Length.ShouldBe(17);
         codes.ShouldBeUnique();

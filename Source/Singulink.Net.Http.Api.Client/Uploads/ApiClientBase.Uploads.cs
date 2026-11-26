@@ -546,7 +546,7 @@ public abstract partial class ApiClientBase
     private static bool IsRejection(Exception failure)
     {
         return failure is ApiException {
-            StatusCode: >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError and not HttpStatusCode.RequestTimeout
+            StatusCode: >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError and not HttpStatusCode.RequestTimeout,
         };
     }
 
@@ -904,7 +904,7 @@ public abstract partial class ApiClientBase
     private static bool SaysNothingAboutTheHandler(Exception failure)
     {
         return failure is ServiceUnavailableApiException {
-            ErrorCode: UploadErrorCodes.ServerStopping or UploadErrorCodes.StoreUnavailable or UploadErrorCodes.CancellationUnavailable
+            ErrorCode: UploadErrorCodes.ServerStopping or UploadErrorCodes.StoreUnavailable or UploadErrorCodes.CancellationUnavailable,
         };
     }
 

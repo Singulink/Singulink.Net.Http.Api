@@ -35,9 +35,9 @@ public static class HttpContextExtensions
             return (nullabilityInfo.WriteState is NullabilityState.NotNull, sessionAccessAttr?.Options ?? default);
         });
 
-        return isRequired ?
-            await httpContext.GetRequiredSessionTokenAsync<TSessionToken>(options) :
-            await httpContext.GetSessionTokenAsync<TSessionToken>(options);
+        return isRequired
+            ? await httpContext.GetRequiredSessionTokenAsync<TSessionToken>(options)
+            : await httpContext.GetSessionTokenAsync<TSessionToken>(options);
     }
 
     /// <summary>

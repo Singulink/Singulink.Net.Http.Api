@@ -548,8 +548,9 @@ public sealed partial class UploadEndToEndTests
             // The chunks go to the servers in turn. The first completion runs the handler on the first server and is cut off after the first item, and
             // the completion made again reaches the second server, which waits for the run's outcome.
             using var router = new RoutingHandler(first, second) {
-                Route = r => r.Method == HttpMethod.Put ? (int)((r.Content!.Headers.ContentRange!.From!.Value / ChunkSize) % 2) :
-                    IsCompletion(r) && Interlocked.Increment(ref completions) > 1 ? 1 : 0,
+                Route = r => r.Method == HttpMethod.Put
+                    ? (int)((r.Content!.Headers.ContentRange!.From!.Value / ChunkSize) % 2)
+                    : IsCompletion(r) && Interlocked.Increment(ref completions) > 1 ? 1 : 0,
             };
 
             var faults = new FaultInjectionHandler(router).CutResponseAfter(IsCompletion, records: 1);
@@ -667,10 +668,10 @@ public sealed partial class UploadEndToEndTests
         string query = string.Join('&', uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("if-userId=")));
 
         string what = request.Method == HttpMethod.Put ? $"PUT {request.ContentRange!.From / ChunkSize}" :
-            uri.AbsolutePath.EndsWith("/uploads", StringComparison.Ordinal) ? $"{request.Method} uploads" :
-            uri.AbsolutePath.EndsWith("/uploads/direct", StringComparison.Ordinal) ? $"{request.Method} direct" :
-            uri.AbsolutePath.EndsWith("/complete", StringComparison.Ordinal) ? $"{request.Method} complete" :
-            $"{request.Method} upload";
+                      uri.AbsolutePath.EndsWith("/uploads", StringComparison.Ordinal) ? $"{request.Method} uploads" :
+                      uri.AbsolutePath.EndsWith("/uploads/direct", StringComparison.Ordinal) ? $"{request.Method} direct" :
+                      uri.AbsolutePath.EndsWith("/complete", StringComparison.Ordinal) ? $"{request.Method} complete" :
+                      $"{request.Method} upload";
 
         return query.Length > 0 ? $"{what}?{query}" : what;
     }

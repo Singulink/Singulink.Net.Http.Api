@@ -36,8 +36,9 @@ public sealed class RequestCueTests
     public async Task RequestWithoutUserIdPrecondition_FailedRequest_AndResponseFromAnotherHost_EndNoWait()
     {
         var handler = new FakeHttpMessageHandler(request =>
-            request.RequestUri!.AbsolutePath.EndsWith("/forbidden", StringComparison.Ordinal) ?
-                Responses.Error(HttpStatusCode.Forbidden, "Not allowed.") : Responses.NoContent());
+            request.RequestUri!.AbsolutePath.EndsWith("/forbidden", StringComparison.Ordinal)
+                ? Responses.Error(HttpStatusCode.Forbidden, "Not allowed.")
+                : Responses.NoContent());
 
         var parent = new TestApiClient(handler);
         var user7 = new TestApiClient(parent, userIdPrecondition: 7);

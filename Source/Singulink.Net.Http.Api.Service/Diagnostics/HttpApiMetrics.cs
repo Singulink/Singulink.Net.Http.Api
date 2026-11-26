@@ -211,7 +211,8 @@ internal sealed class HttpApiMetrics
         {
             return [.. _policies.Select(p => p.Policy is null
                 ? new Measurement<long>(p.QueuedRequests)
-                : new Measurement<long>(p.QueuedRequests, new KeyValuePair<string, object?>(PolicyTag, p.Policy)))];
+                : new Measurement<long>(p.QueuedRequests, new KeyValuePair<string, object?>(PolicyTag, p.Policy))),
+            ];
         }
     }
 
@@ -220,7 +221,8 @@ internal sealed class HttpApiMetrics
         lock (_lock)
         {
             return [.. _trackers.Select(t => new Measurement<long>(
-                t.GetStatus().TrackedConnections, new KeyValuePair<string, object?>(TokenTypeTag, t.TokenTypeName)))];
+                t.GetStatus().TrackedConnections, new KeyValuePair<string, object?>(TokenTypeTag, t.TokenTypeName))),
+            ];
         }
     }
 }

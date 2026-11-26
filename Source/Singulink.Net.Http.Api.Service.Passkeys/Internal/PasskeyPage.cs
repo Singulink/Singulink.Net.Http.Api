@@ -109,9 +109,9 @@ internal sealed class PasskeyPage
                 if (op is "create")
                 {
                     heading = "Create a passkey";
-                    message = GetUserName(options) is { } userName ?
-                        $"Create a passkey for {userName} to sign in to {_appName} with your fingerprint, face or screen lock." :
-                        $"Create a passkey to sign in to {_appName} with your fingerprint, face or screen lock.";
+                    message = GetUserName(options) is { } userName
+                        ? $"Create a passkey for {userName} to sign in to {_appName} with your fingerprint, face or screen lock."
+                        : $"Create a passkey to sign in to {_appName} with your fingerprint, face or screen lock.";
                 }
                 else
                 {

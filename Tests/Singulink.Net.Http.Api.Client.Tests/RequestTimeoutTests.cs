@@ -206,9 +206,9 @@ public sealed class RequestTimeoutTests
     [DataRow(double.PositiveInfinity)]
     public async Task TimeoutLongerThanTimersSupport_DoesNotCancel(double days)
     {
-        var handler = new FakeHttpMessageHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/stream", StringComparison.Ordinal) ?
-            Responses.Stream("""{"item":{"id":1,"name":"a"}}""", """{"end":true}""") :
-            Responses.Json("""{"id":1,"name":"a"}"""));
+        var handler = new FakeHttpMessageHandler(request => request.RequestUri!.AbsolutePath.EndsWith("/stream", StringComparison.Ordinal)
+            ? Responses.Stream("""{"item":{"id":1,"name":"a"}}""", """{"end":true}""")
+            : Responses.Json("""{"id":1,"name":"a"}"""));
 
         var client = new TestApiClient(handler) { Timeout = double.IsInfinity(days) ? TimeSpan.MaxValue : TimeSpan.FromDays(days) };
         var streamed = new List<TestItem>();

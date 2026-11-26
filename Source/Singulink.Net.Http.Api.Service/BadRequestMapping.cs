@@ -90,8 +90,8 @@ internal static class BadRequestMapping
     {
         string? contentType = context.Request.ContentType;
 
-        return string.IsNullOrEmpty(contentType) ?
-            "The request has no content type." :
-            $"The request content type \"{contentType}\" is not supported.";
+        return string.IsNullOrEmpty(contentType)
+            ? "The request has no content type."
+            : $"The request content type \"{contentType}\" is not supported.";
     }
 }

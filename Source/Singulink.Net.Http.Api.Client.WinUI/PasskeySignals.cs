@@ -35,8 +35,9 @@ internal static class PasskeySignals
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
 
-            return root.ValueKind is JsonValueKind.Object && root.TryGetProperty(propertyName, out var value) && value.ValueKind is JsonValueKind.String ?
-                value.GetString() : null;
+            return root.ValueKind is JsonValueKind.Object && root.TryGetProperty(propertyName, out var value) && value.ValueKind is JsonValueKind.String
+                ? value.GetString()
+                : null;
         }
         catch (JsonException)
         {

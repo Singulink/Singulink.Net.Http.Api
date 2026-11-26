@@ -19,8 +19,10 @@ internal sealed class UploadedFileBinding(UploadedFile file, UploadContent conte
 
     public static UploadedFileBinding Get(HttpContext context)
     {
-        return context.Items.TryGetValue(Key, out object? value) && value is UploadedFileBinding binding ? binding : throw new InvalidOperationException(
-            $"{nameof(UploadedFile)} parameters are only bound in the handlers of chunked uploads (see MapChunkedUpload).");
+        return context.Items.TryGetValue(Key, out object? value) && value is UploadedFileBinding binding
+            ? binding
+            : throw new InvalidOperationException(
+                $"{nameof(UploadedFile)} parameters are only bound in the handlers of chunked uploads (see MapChunkedUpload).");
     }
 
     public void Set(HttpContext context) => context.Items[Key] = this;

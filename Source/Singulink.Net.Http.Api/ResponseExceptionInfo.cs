@@ -171,9 +171,10 @@ internal readonly struct ResponseExceptionInfo
         {
             // Redirects are not followed, so a 3xx response is reported with its status like an error response that is not in the toolkit's format. The
             // message leaves out the parts of the address that can carry secrets, such as user info and a signed query.
-            string message = location is null || statusCode is 304 ? $"The service responded with {GetStatusText(statusCode)}." :
-                $"The service redirected the request to {location.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)} " +
-                $"({GetStatusText(statusCode)}), and redirects are not followed.";
+            string message = location is null || statusCode is 304
+                ? $"The service responded with {GetStatusText(statusCode)}."
+                : $"The service redirected the request to {location.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)} " +
+                    $"({GetStatusText(statusCode)}), and redirects are not followed.";
 
             throw new ApiException((HttpStatusCode)statusCode, message) {
                 ErrorContent = new ApiErrorContent(responseContent, mimeType ?? "unknown"),
@@ -218,8 +219,10 @@ internal readonly struct ResponseExceptionInfo
         if (prefixIndex >= 0)
             span = span[(prefixIndex + hubExceptionPrefix.Length)..];
 
+#pragma warning disable SA1003 // Symbols should be spaced correctly: no spacing of a list pattern's leading '>=' satisfies SA1003, SA1008 and SA1010
         if (span is not [>= '1' and <= '5', >= '0' and <= '9', >= '0' and <= '9', ' ', .. var rest])
             return null;
+#pragma warning restore SA1003
 
 #if NET
         int statusCode = int.Parse(span[..3], NumberStyles.None, CultureInfo.InvariantCulture);

@@ -101,8 +101,9 @@ public sealed class SharedShortLivedStore(TimeProvider timeProvider) : IShortLiv
 
             if (_entries.TryGetValue(key, out var entry) && entry.ExpiresUtc > now)
             {
-                count += long.TryParse(Encoding.UTF8.GetString(entry.Value), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long existing) ?
-                    existing : throw new InvalidOperationException("The key holds a value that is not a count.");
+                count += long.TryParse(Encoding.UTF8.GetString(entry.Value), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long existing)
+                    ? existing
+                    : throw new InvalidOperationException("The key holds a value that is not a count.");
             }
 
             _entries[key] = new Entry(Encoding.UTF8.GetBytes(count.ToString(CultureInfo.InvariantCulture)), now + lifetime);

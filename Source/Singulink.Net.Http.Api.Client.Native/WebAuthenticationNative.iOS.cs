@@ -90,9 +90,9 @@ internal static partial class WebAuthenticationNative
     {
         if (error is null)
         {
-            return callbackUrl?.AbsoluteString is { } callbackUri ?
-                new(WebAuthenticationNativeStatus.Success, callbackUri) :
-                new(WebAuthenticationNativeStatus.Error, ErrorMessage: "The web authentication session ended without a callback address.");
+            return callbackUrl?.AbsoluteString is { } callbackUri
+                ? new(WebAuthenticationNativeStatus.Success, callbackUri)
+                : new(WebAuthenticationNativeStatus.Error, ErrorMessage: "The web authentication session ended without a callback address.");
         }
 
         if (error.Domain == ASWebAuthenticationSessionErrorCode.CanceledLogin.GetDomain()?.ToString())

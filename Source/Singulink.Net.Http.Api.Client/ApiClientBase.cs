@@ -308,13 +308,14 @@ public abstract partial class ApiClientBase
         if (!IsToken(productVersion))
             throw new ArgumentException($"The product version '{productVersion}' is not a token, which a user agent requires.", nameof(productVersion));
 
-        string os = new([.. osDescription.Trim().Select(c => c switch {
-            '(' => '[',
-            ')' => ']',
-            '\\' => '/',
-            >= ' ' and <= '~' => c,
-            _ => '?',
-        }),
+        string os = new([
+            .. osDescription.Trim().Select(c => c switch {
+                '(' => '[',
+                ')' => ']',
+                '\\' => '/',
+                >= ' ' and <= '~' => c,
+                _ => '?',
+            }),
         ]);
 
         return os.Length > 0 ? $"{productName}/{productVersion} ({os})" : $"{productName}/{productVersion}";

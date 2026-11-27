@@ -103,9 +103,10 @@ public sealed class SharedContractTests
     [TestMethod]
     public void ToolkitErrorCodes_AreValidAndDistinct()
     {
-        string[] codes = [.. new[] { typeof(ApiErrorCodes), typeof(SignInErrorCodes), typeof(PasskeyErrorCodes) }
-            .SelectMany(t => t.GetFields())
-            .Select(f => (string)f.GetRawConstantValue()!),
+        string[] codes = [
+            .. new[] { typeof(ApiErrorCodes), typeof(SignInErrorCodes), typeof(PasskeyErrorCodes) }
+                .SelectMany(t => t.GetFields())
+                .Select(f => (string)f.GetRawConstantValue()!),
         ];
 
         codes.Length.ShouldBe(17);

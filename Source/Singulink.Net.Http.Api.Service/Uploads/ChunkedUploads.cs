@@ -263,7 +263,7 @@ internal sealed partial class ChunkedUploads : IUploadsMetricsSource
     /// </summary>
     public async Task CreateAsync(HttpContext context, UploadEndpoint endpoint)
     {
-        string userId = await _user.GetUserIdAsync(context);
+        string userId = await GetUserIdAsync(context, endpoint, 1);
         var cancellationToken = context.RequestAborted;
 
         if (!context.Request.HasJsonContentType())
@@ -466,7 +466,7 @@ internal sealed partial class ChunkedUploads : IUploadsMetricsSource
 
         try
         {
-            string userId = await _user.GetUserIdAsync(context);
+            string userId = await GetUserIdAsync(context, endpoint, 2);
 
             var (upload, _) = await FindAsync(context, endpoint, 2, userId, cancellationToken) ?? throw UploadErrors.NotFound();
             var record = upload.Record;
@@ -558,7 +558,7 @@ internal sealed partial class ChunkedUploads : IUploadsMetricsSource
     /// </summary>
     public async Task GetStatusAsync(HttpContext context, UploadEndpoint endpoint)
     {
-        string userId = await _user.GetUserIdAsync(context);
+        string userId = await GetUserIdAsync(context, endpoint, 2);
         var cancellationToken = context.RequestAborted;
 
         var (upload, _) = await FindAsync(context, endpoint, 2, userId, cancellationToken) ?? throw UploadErrors.NotFound();
@@ -603,7 +603,7 @@ internal sealed partial class ChunkedUploads : IUploadsMetricsSource
     /// </remarks>
     public async Task AbortAsync(HttpContext context, UploadEndpoint endpoint)
     {
-        string userId = await _user.GetUserIdAsync(context);
+        string userId = await GetUserIdAsync(context, endpoint, 2);
 
         if (!UploadIds.TryParse(context.Request.RouteValues[IdRouteParameter] as string, out string? uploadId))
             throw UploadErrors.NotFound();
@@ -1017,6 +1017,36 @@ internal sealed partial class ChunkedUploads : IUploadsMetricsSource
             return outcomeUtc + _options.OutcomeRetention <= nowUtc;
 
         return upload.RunState is UploadRunState.None && GetReceivingExpiresUtc(upload) <= nowUtc && !_runs.ContainsKey(UserUploadId.Of(upload.Record));
+    }
+
+    /// <summary>
+    /// Gets the ID of the user a request is made for: the one that the endpoint's <see cref="ChunkedUploadEndpointOptions.UserIdResolver"/> gets, after the
+    /// check of the request's origin that a read of the session token makes, or the session's user.
+    /// </summary>
+    /// <param name="context">The request's context.</param>
+    /// <param name="endpoint">The upload endpoint.</param>
+    /// <param name="ownSegmentCount">The number of segments of the toolkit's own endpoint at the end of the request's route pattern, such as 1 for
+    /// <c>uploads</c>, to name the endpoint in the error of an ID that is null or empty.</param>
+    /// <exception cref="ForbiddenApiException">The request's origin is not allowed (<see cref="ApiErrorCodes.OriginBlocked"/>).</exception>
+    /// <exception cref="InvalidOperationException">The endpoint's function returned an ID that is <see langword="null"/> or empty.</exception>
+    private async ValueTask<string> GetUserIdAsync(HttpContext context, UploadEndpoint endpoint, int ownSegmentCount)
+    {
+        if (endpoint.UserIdResolver is not { } resolver)
+            return await _user.GetUserIdAsync(context);
+
+        _user.EnsureOriginAllowed(context);
+
+        // Nullable on purpose: the app's function can return null whatever its signature says.
+        string? userId = await resolver(context);
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new InvalidOperationException(
+                $"The {nameof(ChunkedUploadEndpointOptions.UserIdResolver)} of upload endpoint '{endpoint.GetKey(context, ownSegmentCount)}' returned an " +
+                "ID that is null or empty.");
+        }
+
+        return userId;
     }
 
     /// <summary>

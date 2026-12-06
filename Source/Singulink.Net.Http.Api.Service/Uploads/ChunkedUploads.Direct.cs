@@ -41,7 +41,7 @@ internal sealed partial class ChunkedUploads
 
         try
         {
-            userId = await _user.GetUserIdAsync(context);
+            userId = await GetUserIdAsync(context, endpoint, 2);
 
             var creation = ReadCreationHeader(context.Request);
             CheckCreation(creation);

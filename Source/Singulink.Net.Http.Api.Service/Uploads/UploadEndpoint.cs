@@ -69,6 +69,11 @@ internal sealed class UploadEndpoint
     /// </summary>
     public long? MaxSize { get; private init; }
 
+    /// <summary>
+    /// Gets the function that gets the ID of the user a request is made for, in place of the session's user, if the endpoint has one.
+    /// </summary>
+    public Func<HttpContext, ValueTask<string>>? UserIdResolver { get; private init; }
+
     [RequiresUnreferencedCode(RequiresReflectionMessage)]
     [RequiresDynamicCode(RequiresReflectionMessage)]
     public static UploadEndpoint Create(IServiceProvider services, Delegate? validator, Delegate handler, ChunkedUploadEndpointOptions options)
@@ -120,6 +125,7 @@ internal sealed class UploadEndpoint
             IsCommandRequired = commandParameters.Any(UploadCommands.IsRequired),
             PingInterval = handlerMethod.GetCustomAttribute<KeepAlivePingAttribute>()?.Interval,
             MaxSize = options.MaxSize,
+            UserIdResolver = options.UserIdResolver,
         };
     }
 

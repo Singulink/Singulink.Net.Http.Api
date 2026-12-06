@@ -19,6 +19,11 @@ public sealed class UploadTestHost : IAsyncDisposable
 {
     public const string Path = "/folders/5/files";
 
+    /// <summary>
+    /// The header in which a request sends the ID of its caller (see <see cref="CreateRequest"/> and <see cref="ResolveCallerAsync"/>).
+    /// </summary>
+    public const string CallerHeader = "Test-Caller";
+
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly bool _ownsDirectory;
@@ -179,16 +184,35 @@ public sealed class UploadTestHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// Creates a request of a signed-in user, with the user's session cookie and user ID precondition.
+    /// Gets the user of a request from the <see cref="CallerHeader"/> header, as a <see cref="ChunkedUploadEndpointOptions.UserIdResolver"/>: the caller's
+    /// ID with a <c>caller:</c> prefix. A request without the header fails with <c>401</c> (<c>caller-required</c>).
     /// </summary>
-    public HttpRequestMessage CreateRequest(HttpMethod method, string path, int userId = 1)
+    public static ValueTask<string> ResolveCallerAsync(HttpContext context)
     {
-        var request = new HttpRequestMessage(method, path + (path.Contains('?') ? "&" : "?") + $"if-userId={userId}");
+        if (context.Request.Headers[CallerHeader].ToString() is not { Length: > 0 } caller)
+            throw new UnauthorizedApiException("The request has no caller.") { ErrorCode = "caller-required" };
+
+        return ValueTask.FromResult("caller:" + caller);
+    }
+
+    /// <summary>
+    /// Creates a request of a signed-in user, with the user's session cookie and user ID precondition, unless the user is <see langword="null"/>, and with
+    /// the caller's ID in the <see cref="CallerHeader"/> header if there is a caller.
+    /// </summary>
+    public HttpRequestMessage CreateRequest(HttpMethod method, string path, int? userId = 1, string? caller = null)
+    {
+        var request = new HttpRequestMessage(method, userId is null ? path : path + (path.Contains('?') ? "&" : "?") + $"if-userId={userId}");
         request.Headers.Add("User-Agent", "TestClient/1.0");
 
-        var refreshedUtc = Clock.GetUtcNow().UtcDateTime;
-        var cookie = new TestSessionCookie(new TestSessionToken(userId, userId, 1), refreshedUtc, TimeSpan.FromDays(30), 0, true);
-        request.Headers.Add("Cookie", $"{TestSessionCookies.CookieName}={TestSessionCookies.Protect(Services, cookie)}");
+        if (userId is { } sessionUserId)
+        {
+            var refreshedUtc = Clock.GetUtcNow().UtcDateTime;
+            var cookie = new TestSessionCookie(new TestSessionToken(sessionUserId, sessionUserId, 1), refreshedUtc, TimeSpan.FromDays(30), 0, true);
+            request.Headers.Add("Cookie", $"{TestSessionCookies.CookieName}={TestSessionCookies.Protect(Services, cookie)}");
+        }
+
+        if (caller is not null)
+            request.Headers.Add(CallerHeader, caller);
 
         return request;
     }
@@ -202,14 +226,15 @@ public sealed class UploadTestHost : IAsyncDisposable
         string fileName = "photo.jpg",
         string? key = null,
         string path = Path,
-        int userId = 1,
+        int? userId = 1,
         string? query = null,
         string? contentType = null,
         object? command = null,
         long? length = null,
-        Guid? id = null)
+        Guid? id = null,
+        string? caller = null)
     {
-        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads/direct{(query is null ? null : "?" + query)}", userId);
+        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads/direct{(query is null ? null : "?" + query)}", userId, caller);
         request.Content = content;
 
         length ??= content.Headers.ContentLength ?? throw new ArgumentException("The content has no length.", nameof(content));
@@ -224,9 +249,9 @@ public sealed class UploadTestHost : IAsyncDisposable
     /// </summary>
     public static string EncodeHeader(byte[] bytes) => Base64Url.EncodeToString(bytes);
 
-    public Task<HttpResponseMessage> SendCreateAsync(object body, string path = Path, int userId = 1, string? query = null)
+    public Task<HttpResponseMessage> SendCreateAsync(object body, string path = Path, int? userId = 1, string? query = null, string? caller = null)
     {
-        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads{(query is null ? null : "?" + query)}", userId);
+        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads{(query is null ? null : "?" + query)}", userId, caller);
         request.Content = JsonContent.Create(body, options: JsonOptions);
 
         return Client.SendAsync(request);
@@ -239,21 +264,23 @@ public sealed class UploadTestHost : IAsyncDisposable
         object? command = null,
         string? contentType = null,
         string path = Path,
-        int userId = 1,
-        string? query = null)
+        int? userId = 1,
+        string? query = null,
+        string? caller = null)
     {
-        using var response = await SendCreateAsync(new { fileName, length, contentType, chunkSize, command }, path, userId, query);
+        using var response = await SendCreateAsync(new { fileName, length, contentType, chunkSize, command }, path, userId, query, caller);
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
 
         return (await response.Content.ReadFromJsonAsync<UploadSession>(JsonOptions)).ShouldNotBeNull();
     }
 
-    public Task<HttpResponseMessage> PutChunkAsync(UploadSession session, byte[] file, int index, string path = Path, int userId = 1)
+    public Task<HttpResponseMessage> PutChunkAsync(
+        UploadSession session, byte[] file, int index, string path = Path, int? userId = 1, string? caller = null)
     {
         long offset = (long)index * session.ChunkSize;
         int length = (int)Math.Min(session.ChunkSize, file.Length - offset);
 
-        var request = CreateRequest(HttpMethod.Put, $"{path}/uploads/{session.Id}", userId);
+        var request = CreateRequest(HttpMethod.Put, $"{path}/uploads/{session.Id}", userId, caller);
         request.Content = new ByteArrayContent(file, (int)offset, length);
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         request.Content.Headers.ContentRange = new ContentRangeHeaderValue(offset, offset + length - 1, file.Length);
@@ -261,48 +288,49 @@ public sealed class UploadTestHost : IAsyncDisposable
         return Client.SendAsync(request);
     }
 
-    public async Task PutChunksAsync(UploadSession session, byte[] file, string path = Path, int userId = 1)
+    public async Task PutChunksAsync(UploadSession session, byte[] file, string path = Path, int? userId = 1, string? caller = null)
     {
         int chunkCount = (int)((file.Length + session.ChunkSize - 1) / session.ChunkSize);
 
         for (int index = 0; index < chunkCount; index++)
         {
-            using var response = await PutChunkAsync(session, file, index, path, userId);
+            using var response = await PutChunkAsync(session, file, index, path, userId, caller);
             response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
         }
     }
 
-    public Task<HttpResponseMessage> CompleteAsync(UploadSession session, string path = Path, int userId = 1, string? query = null)
+    public Task<HttpResponseMessage> CompleteAsync(UploadSession session, string path = Path, int? userId = 1, string? query = null, string? caller = null)
     {
-        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads/{session.Id}/complete{(query is null ? null : "?" + query)}", userId);
+        var request = CreateRequest(HttpMethod.Post, $"{path}/uploads/{session.Id}/complete{(query is null ? null : "?" + query)}", userId, caller);
         return Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
     }
 
-    public async Task<List<string>> CompleteAndReadAsync(UploadSession session, string path = Path, int userId = 1, string? query = null)
+    public async Task<List<string>> CompleteAndReadAsync(
+        UploadSession session, string path = Path, int? userId = 1, string? query = null, string? caller = null)
     {
-        using var response = await CompleteAsync(session, path, userId, query);
+        using var response = await CompleteAsync(session, path, userId, query, caller);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/jsonl");
 
         return await ReadLinesAsync(response);
     }
 
-    public Task<HttpResponseMessage> GetStatusResponseAsync(UploadSession session, string path = Path, int userId = 1)
+    public Task<HttpResponseMessage> GetStatusResponseAsync(UploadSession session, string path = Path, int? userId = 1, string? caller = null)
     {
-        return Client.SendAsync(CreateRequest(HttpMethod.Get, $"{path}/uploads/{session.Id}", userId));
+        return Client.SendAsync(CreateRequest(HttpMethod.Get, $"{path}/uploads/{session.Id}", userId, caller));
     }
 
-    public async Task<UploadStatus> GetStatusAsync(UploadSession session, string path = Path, int userId = 1)
+    public async Task<UploadStatus> GetStatusAsync(UploadSession session, string path = Path, int? userId = 1, string? caller = null)
     {
-        using var response = await GetStatusResponseAsync(session, path, userId);
+        using var response = await GetStatusResponseAsync(session, path, userId, caller);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
         return (await response.Content.ReadFromJsonAsync<UploadStatus>(JsonOptions)).ShouldNotBeNull();
     }
 
-    public Task<HttpResponseMessage> AbortAsync(UploadSession session, string path = Path, int userId = 1)
+    public Task<HttpResponseMessage> AbortAsync(UploadSession session, string path = Path, int? userId = 1, string? caller = null)
     {
-        return Client.SendAsync(CreateRequest(HttpMethod.Delete, $"{path}/uploads/{session.Id}", userId));
+        return Client.SendAsync(CreateRequest(HttpMethod.Delete, $"{path}/uploads/{session.Id}", userId, caller));
     }
 
     /// <summary>

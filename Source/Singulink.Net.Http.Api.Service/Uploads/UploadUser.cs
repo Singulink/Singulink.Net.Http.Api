@@ -12,6 +12,13 @@ internal abstract class UploadUser
     public abstract ValueTask<string> GetUserIdAsync(HttpContext context);
 
     /// <summary>
+    /// Checks the request's origin as a read of its session token does, for a request whose user is not the session's.
+    /// </summary>
+    /// <exception cref="ForbiddenApiException">The request's origin is not allowed (<see cref="ApiErrorCodes.OriginBlocked"/>).</exception>
+    /// <exception cref="BadRequestApiException">The request has more than one <c>Origin</c> header.</exception>
+    public abstract void EnsureOriginAllowed(HttpContext context);
+
+    /// <summary>
     /// Checks that session handling is registered for the session token type.
     /// </summary>
     /// <exception cref="InvalidOperationException">Session handling is not registered for the session token type.</exception>
@@ -28,6 +35,8 @@ internal sealed class UploadUser<TSessionToken> : UploadUser
         var token = await context.GetRequiredSessionTokenAsync<TSessionToken>();
         return token.UserId;
     }
+
+    public override void EnsureOriginAllowed(HttpContext context) => context.GetRequiredSessionContext<TSessionToken>().EnsureSignInOriginAllowed();
 
     public override void EnsureSessionHandling(IServiceProvider services)
     {

@@ -49,7 +49,8 @@ public static class ChunkedUploadEndpointRouteBuilderExtensions
     /// The endpoints are <c>POST {pattern}/uploads</c>, which creates an upload, <c>PUT</c>, <c>GET</c> and <c>DELETE</c> on <c>{pattern}/uploads/{id}</c>,
     /// which send a chunk, get the upload's status and abort it, <c>POST {pattern}/uploads/{id}/complete</c>, which runs the handler and streams its result or
     /// items, with ping records while it runs, and <c>POST {pattern}/uploads/direct</c>, which uploads a file directly, in one request: it creates an upload
-    /// with the file as its body and completes it. Every request needs a session of the user who created the upload, and the endpoint and route values that it
+    /// with the file as its body and completes it. Every request needs a session of the user who created the upload, or the ID of that user that the
+    /// endpoint's <see cref="ChunkedUploadEndpointOptions.UserIdResolver"/> gets if it has one. It also needs the endpoint and route values that the upload
     /// was created with. The validator and the handler bind route values and the query string as any endpoint does, and take no request body.
     /// </para>
     /// <para>

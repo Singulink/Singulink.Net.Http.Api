@@ -34,7 +34,7 @@ internal sealed partial class ChunkedUploads
     /// </summary>
     public async Task CompleteAsync(HttpContext context, UploadEndpoint endpoint)
     {
-        string userId = await _user.GetUserIdAsync(context);
+        string userId = await GetUserIdAsync(context, endpoint, 3);
         var serializerOptions = GetSerializerOptions(context);
         using var writer = CreateCompletionWriter(context, endpoint, serializerOptions, StatusCodes.Status200OK);
 

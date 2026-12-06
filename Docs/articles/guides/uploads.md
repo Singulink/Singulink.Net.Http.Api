@@ -39,7 +39,7 @@ services.AddDirectoryUploadStore(options => {
 <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddChunkedUploads*> registers the services and a hosted service that removes expired uploads. It also registers the uploads short-lived store, which counts the open uploads, unless one is registered. It resolves that store with the key <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.Uploads> (see [Keeping State Between Requests](short-lived-store.md)). The options are validated when the app starts.
 
 > [!IMPORTANT]
-> Uploads belong to users, so they require session handling for the token type (see [Implementing Sessions](session-handling.md)). They also require an upload store (see [Choosing a Store](#choosing-a-store)). The app fails to start without either.
+> Uploads belong to users: the users of sessions, unless an endpoint gets its users from the request (see [User IDs from the request](#user-ids-from-the-request)). Either way, chunked uploads require session handling for the token type (see [Implementing Sessions](session-handling.md)). They also require an upload store (see [Choosing a Store](#choosing-a-store)). The app fails to start without either.
 
 Map an upload endpoint with <xref:Singulink.Net.Http.Api.Service.ChunkedUploadEndpointRouteBuilderExtensions.MapChunkedUpload*>, an optional validator that runs when an upload is created, and the handler that runs with the complete file:
 
@@ -66,7 +66,44 @@ The endpoint's uploads are under its pattern:
 | `POST {pattern}/uploads/{id}/complete` | Runs the handler, or attaches to its run, and streams its result. |
 | `POST {pattern}/uploads/direct` | Uploads a file directly: creates an upload with the file as the body, runs the validator and then the handler, and streams its result. |
 
-Every request needs a session of the user who created the upload, and goes to the endpoint and route values that the upload was created with. Any other request finds no upload. As for any endpoint that takes a session token, a request without a session fails with `401` (`sign-in-required`). One without the user ID precondition fails with `428`, and one for another user with `412`.
+Every request needs a session of the user who created the upload, and goes to the endpoint and route values that the upload was created with. Any other request finds no upload. As for any endpoint that takes a session token, a request without a session fails with `401` (`sign-in-required`). One without the user ID precondition fails with `428`, and one for another user with `412`. An endpoint can get its user from the request instead of the session (see [User IDs from the request](#user-ids-from-the-request)).
+
+#### User IDs from the request
+
+For endpoints whose callers have no session, <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadEndpointOptions.UserIdResolver?displayProperty=nameWithType> sets a function that gets the ID of the user a request of the endpoint is made for, in place of the session's user, such as from a header that the app checks:
+
+```csharp
+group.MapChunkedUpload("/{shareId}/files", UploadSharedFileAsync, upload => upload.UserIdResolver = GetShareUserIdAsync);
+
+static async ValueTask<string> GetShareUserIdAsync(HttpContext context)
+{
+    var share = await ReadShareTokenAsync(context) ?? throw new UnauthorizedApiException("The link is not valid.") { ErrorCode = "share-link-invalid" };
+    return "share:" + share.Id;
+}
+```
+
+The endpoint reads no session. The function is called on every request of its uploads, each chunk included, and a request finds only the uploads of the ID it returns, on the endpoint and route values they were created with. So the ID must be the same for every request of an upload until the upload finishes or expires: a request whose ID differs from the one the upload was created with gets `404` (`upload-not-found`).
+
+The request's origin is checked before the function is called, as for a request that reads the session, so a request from an origin that isn't allowed fails with `403` (`origin-blocked`). The user ID precondition is not checked.
+
+The function refuses a request by throwing an <xref:Singulink.Net.Http.Api.ApiException>, which becomes the request's error.
+
+An ID that is `null` or empty fails the request with `500`.
+
+> [!WARNING]
+> The toolkit's clients end their session on a `401` with `sign-in-required` from any endpoint, an endpoint with the function included.
+
+The ID is stored with the upload and is part of its keys, so it should be a value that the app issues or has checked, not text passed through from the request.
+
+The limits of a user's open uploads apply to the ID, which an <xref:Singulink.Net.Http.Api.Service.Uploads.IUploadLimitsProvider> receives (see [Limits of Each User](../concepts/upload-limits.md#limits-of-each-user)). They apply per ID, so they don't limit callers who can get a new ID freely: <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize> and rate limits on the endpoints (see [Rate Limiting](rate-limiting.md)) are what bound those callers.
+
+Users are told apart by their IDs alone. An ID that the function returns which is also the ID of a session's user, or one that the function of another endpoint returns, is the same user for the limits and in the upload store. Keeping them apart, such as with a prefix, is up to the app.
+
+The function only replaces where the upload's user comes from: a validator or a handler that binds the session token, as the validator below does, still reads the session.
+
+Session handling is still required for the token type that chunked uploads are registered with.
+
+The toolkit's client sends the header with every request of an upload when the app's client adds it to the requests it creates (see <xref:Singulink.Net.Http.Api.Client.ApiClientBase.CreateRequest*>).
 
 #### Conventions and filters
 

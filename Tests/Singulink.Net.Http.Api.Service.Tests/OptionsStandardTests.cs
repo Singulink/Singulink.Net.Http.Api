@@ -18,7 +18,7 @@ public sealed class OptionsStandardTests
         chunkedUploads.Freeze();
         OptionsAssertions.ShouldBeFrozen(chunkedUploads);
 
-        var endpoint = new ChunkedUploadEndpointOptions();
+        var endpoint = new ChunkedUploadEndpointOptions { UserIdResolver = UploadTestHost.ResolveCallerAsync };
         endpoint.Freeze();
         OptionsAssertions.ShouldBeFrozen(endpoint);
 

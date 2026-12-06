@@ -39,7 +39,8 @@ public sealed class UploadRecord
     public string Id { get; }
 
     /// <summary>
-    /// Gets the ID of the user the upload belongs to (<see cref="ISessionToken.UserId"/>).
+    /// Gets the ID of the user the upload belongs to (<see cref="ISessionToken.UserId"/>, or the ID that the endpoint's
+    /// <see cref="ChunkedUploadEndpointOptions.UserIdResolver"/> gets).
     /// </summary>
     public string UserId { get; }
 

@@ -18,7 +18,8 @@ public static partial class ServiceCollectionExtensions
     /// <param name="configure">An optional action to configure options, which are validated when the application starts.</param>
     /// <remarks>
     /// <para>
-    /// Uploads belong to the signed-in user of the session token type, and are kept in the <see cref="IUploadStore"/> that the app registers as a
+    /// Uploads belong to the signed-in user of the session token type, or on an endpoint with a <see cref="ChunkedUploadEndpointOptions.UserIdResolver"/>, to
+    /// the user ID that it gets, and are kept in the <see cref="IUploadStore"/> that the app registers as a
     /// singleton, before or after this call: the directory store (see <see cref="AddDirectoryUploadStore"/>) or a store of its own. The limits of a user's
     /// open uploads are the options' unless the app registers an <see cref="IUploadLimitsProvider"/>, also before or after this call. The open uploads are
     /// counted in the <see cref="IShortLivedStore"/> of <see cref="ShortLivedStoreKeys.Uploads"/>, which this registers unless one is registered (see

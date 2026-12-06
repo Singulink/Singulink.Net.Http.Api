@@ -80,6 +80,10 @@ sealed class RoleUploadLimits : IUploadLimitsProvider
 {
     public async ValueTask<UploadLimits?> GetLimitsAsync(HttpContext context, string userId, CancellationToken cancellationToken)
     {
+        // The users of the app's endpoints with a UserIdResolver, whose IDs the app gives a "share:" prefix, have no session.
+        if (userId.StartsWith("share:", StringComparison.Ordinal))
+            return new UploadLimits { MaxUploadsPerUser = 5 };
+
         var token = await context.GetRequiredSessionTokenAsync<SessionToken>();
 
         // Admins can have 200 open uploads; null gives everyone else the options' limits.
@@ -89,6 +93,8 @@ sealed class RoleUploadLimits : IUploadLimitsProvider
 ```
 
 The provider is resolved from the request's services. It is called with the request's context and user ID for each creation and each direct upload whose ID, file name, length, content type and idempotency key are valid. It returns <xref:Singulink.Net.Http.Api.Service.Uploads.UploadLimits>, or `null` for the options' limits. A <xref:Singulink.Net.Http.Api.Service.Uploads.UploadLimits.MaxTotalSizePerUser> that is `null` sets no limit, as it does in the options.
+
+The provider is also called for the requests of an endpoint with a <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadEndpointOptions.UserIdResolver>, with the ID that the function returned (see [User IDs from the request](../guides/uploads.md#user-ids-from-the-request)). Such a request can have no session, and reading the session token then fails with `401` (`sign-in-required`), which the toolkit's clients take as the end of their session. The provider tells these users apart by the request having no session, or by the app's own form of their IDs, as the prefix above.
 
 The user's limits apply to the count of the user's open uploads, to the total of their lengths, and to the check of an upload that is longer than the user's total, as the options' limits do. <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize> applies to all uploads as it is. An exception of the provider fails the request.
 

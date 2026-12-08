@@ -1,5 +1,9 @@
 # Singulink.Net.Http.Api Version History
 
+## Version 5.1.1
+
+- Fixed: the directory store could fail the creation of an upload as unavailable while another process, such as a virus scanner, had a file of the new upload open for a moment
+
 ## Version 5.1
 
 - New `ChunkedUploadEndpointOptions.UserIdResolver` to get the user of an upload endpoint's requests from the request instead of the session

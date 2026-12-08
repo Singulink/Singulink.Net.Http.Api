@@ -217,13 +217,25 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
                 newDirectory.CombineFile(RecordFileName, PathOptions.None), ToRecordFile(upload), DirectoryUploadStoreJsonContext.Default.RecordFile,
                 cancellationToken);
 
-            try
+            // On Windows, a directory that holds a file that another process has open for a moment, such as a virus scanner, cannot be moved.
+            bool exists = false;
+
+            await RetryAsync(
+                () => {
+                    try
+                    {
+                        Directory.Move(newDirectory.PathExport, directory.PathExport);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && directory.Exists)
+                    {
+                        // Another creation of the upload moved its directory first, or the directory of an earlier upload with the ID is being removed.
+                        exists = true;
+                    }
+                },
+                cancellationToken);
+
+            if (exists)
             {
-                Directory.Move(newDirectory.PathExport, directory.PathExport);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && directory.Exists)
-            {
-                // Another creation of the upload moved its directory first, or the directory of an earlier upload with the ID is being removed.
                 TryDeleteDirectory(newDirectory);
                 return UploadCreationResult.Exists;
             }

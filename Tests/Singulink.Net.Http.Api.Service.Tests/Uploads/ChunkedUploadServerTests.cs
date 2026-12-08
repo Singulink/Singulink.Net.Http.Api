@@ -2,6 +2,7 @@ using System.Runtime.Versioning;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Singulink.Net.Http.Api.DataContracts;
 using Singulink.Net.Http.Api.Service.Uploads;
 
@@ -443,6 +444,58 @@ public sealed class ChunkedUploadServerTests
 
         await store.CleanUpAsync();
         Directory.Exists(directory).ShouldBeFalse();
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
+    public async Task CreationWhoseNewDirectoryHasAFileOpenForAMoment_IsCreated()
+    {
+        string directory = UploadTestHost.CreateDirectoryPath();
+        Directory.CreateDirectory(directory);
+
+        try
+        {
+            using var store = new DirectoryUploadStore(
+                new(TestPaths.ToDirectory(directory), StoreSharingMode.Shared), TimeProvider.System, NullLoggerFactory.Instance);
+
+            // Another process, such as a virus scanner, opens the new upload's file as soon as it is written, and has it open for a moment, so the directory
+            // that the upload is made in can't be moved to its name until then.
+            using var watcher = new FileSystemWatcher(directory, "data") { IncludeSubdirectories = true };
+            int holds = 0;
+
+            watcher.Created += (_, e) => {
+                if (!Path.GetDirectoryName(e.FullPath)!.EndsWith(".new", StringComparison.Ordinal))
+                    return;
+
+                try
+                {
+                    var file = new FileStream(e.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    Interlocked.Increment(ref holds);
+                    _ = Task.Delay(300).ContinueWith(_ => file.Dispose(), TaskScheduler.Default);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The directory was moved before the file could be opened.
+                }
+            };
+
+            watcher.EnableRaisingEvents = true;
+
+            // The file is opened while its directory is still there, so before the move, in all but rare runs, and the creations go on until it is.
+            for (int attempt = 1; Volatile.Read(ref holds) is 0; attempt++)
+            {
+                attempt.ShouldBeLessThanOrEqualTo(20, "The new upload's file was never opened before its directory was moved.");
+                var record = new UploadRecord(Guid.NewGuid().ToString("D"), "1", 10, 5 << 20, DateTime.UtcNow, "{}");
+
+                (await store.TryCreateAsync(record)).ShouldBe(UploadCreationResult.Created);
+                (await store.GetAsync("1", record.Id)).ShouldNotBeNull();
+            }
+        }
+        finally
+        {
+            UploadTestHost.DeleteDirectory(directory);
+        }
     }
 
     [TestMethod]

@@ -3,6 +3,7 @@
 ## Version 5.1.1
 
 - Fixed: the directory store could fail the creation of an upload as unavailable while another process, such as a virus scanner, had a file of the new upload open for a moment
+- Fixed: the directory store could fail to move a complete upload's file while another process, such as a virus scanner, had it open for a moment
 
 ## Version 5.1
 

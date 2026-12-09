@@ -661,6 +661,32 @@ public sealed class ChunkedUploadCompletionTests
     }
 
     [TestMethod]
+    public async Task UploadedFile_MoveToFileThatExists_Throws_AndLeavesTheFile()
+    {
+        string destination = Path.Combine(Path.GetTempPath(), "httpapi-moved-" + Guid.NewGuid().ToString("N"));
+        await File.WriteAllBytesAsync(destination, []);
+
+        try
+        {
+            await using var host = await UploadTestHost.StartAsync(app => app.MapChunkedUpload(Pattern, async (UploadedFile uploaded) => {
+                var file = uploaded.File!;
+                await Should.ThrowAsync<IOException>(() => uploaded.MoveToAsync(TestPaths.ToFile(destination)));
+
+                return new Note($"{ReferenceEquals(uploaded.File, file)} {file.Exists}");
+            }));
+
+            var (_, lines) = await host.UploadAsync(UploadTestHost.CreateFile(10));
+
+            lines[0].ShouldBe("""{"item":{"text":"True True"}}""");
+            new FileInfo(destination).Length.ShouldBe(0);
+        }
+        finally
+        {
+            File.Delete(destination);
+        }
+    }
+
+    [TestMethod]
     public async Task UploadedFile_MoveThatIsCancelled_LeavesTheFile()
     {
         string destination = Path.Combine(Path.GetTempPath(), "httpapi-moved-" + Guid.NewGuid().ToString("N"));

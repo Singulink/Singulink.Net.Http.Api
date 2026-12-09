@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -491,6 +492,37 @@ public sealed class ChunkedUploadServerTests
                 (await store.TryCreateAsync(record)).ShouldBe(UploadCreationResult.Created);
                 (await store.GetAsync("1", record.Id)).ShouldNotBeNull();
             }
+        }
+        finally
+        {
+            UploadTestHost.DeleteDirectory(directory);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
+    public async Task CompleteFileThatIsOpenForAMoment_IsMoved()
+    {
+        string directory = UploadTestHost.CreateDirectoryPath();
+        string destination = Path.Combine(directory, "moved");
+        byte[] file = UploadTestHost.CreateFile(1000);
+
+        try
+        {
+            await using var host = await StartAsync(directory, async (UploadedFile uploaded) => {
+                // Another process, such as a virus scanner, has the complete file open for a moment, so it can't be renamed until then.
+                var scan = new FileStream(uploaded.File!.PathExport, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                _ = Task.Delay(300).ContinueWith(_ => scan.Dispose(), TaskScheduler.Default);
+
+                await uploaded.MoveToAsync(TestPaths.ToFile(destination));
+                return new Note(uploaded.File!.PathDisplay);
+            });
+
+            var (_, lines) = await host.UploadAsync(file);
+
+            WithoutPings(lines)[0].ShouldBe(JsonSerializer.Serialize(new { item = new Note(destination) }, UploadTestHost.JsonOptions));
+            UploadTestHost.Hash(await File.ReadAllBytesAsync(destination)).ShouldBe(UploadTestHost.Hash(file));
         }
         finally
         {

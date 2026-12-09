@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Singulink.IO;
 
@@ -547,7 +548,24 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
             // A file on the same file system is renamed, and one on another is copied, which can be cancelled, where a move would copy it synchronously.
             if (IsOnSameFileSystem(destination, _file))
             {
-                _file.MoveTo(destination, overwrite: false);
+                // On Windows, a file that another process has open for a moment, such as a virus scanner, cannot be renamed.
+                IOException? exists = null;
+
+                await RetryAsync(
+                    () => {
+                        try
+                        {
+                            _file.MoveTo(destination, overwrite: false);
+                        }
+                        catch (IOException ex) when (destination.Exists)
+                        {
+                            exists = ex;
+                        }
+                    },
+                    cancellationToken);
+
+                if (exists is not null)
+                    ExceptionDispatchInfo.Throw(exists);
             }
             else
             {

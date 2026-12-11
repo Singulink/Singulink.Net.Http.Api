@@ -12,8 +12,8 @@
   </ItemGroup>
 
   <ItemGroup Label="Microsoft (.NET Standard 2.0)">
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="11.0.1" />
     <PackageVersion Include="System.Net.Http.Json" Version="10.0.16" />
     <PackageVersion Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>

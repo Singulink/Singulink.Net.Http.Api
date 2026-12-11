@@ -47,11 +47,11 @@ public static class ShortLivedStoreKeys
     public const string Uploads = "httpapi:uploads";
 
     /// <summary>
-    /// The key of the store of idempotency keys, which keeps the answers of requests so that a request made again gets the same answer.
+    /// The key of the store of idempotency keys, which keeps the responses of requests so that a repeat gets the same response.
     /// </summary>
     /// <remarks>
-    /// Its memory store removes its oldest entries when it is full, rather than refusing writes (see <see cref="MemoryShortLivedStoreOptions.WhenFull"/>). A
-    /// store that keeps its values in this process only answers the requests made again to the same server.
+    /// Its memory store removes its oldest entries when it is full, rather than refusing writes (see <see cref="MemoryShortLivedStoreOptions.WhenFull"/>). With
+    /// a process-local store, a repeat gets the remembered response only when it reaches the same server.
     /// </remarks>
     public const string IdempotencyKeys = "httpapi:idempotency-keys";
 

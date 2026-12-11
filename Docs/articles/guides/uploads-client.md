@@ -119,7 +119,13 @@ The upload reports an <xref:Singulink.Net.Http.Api.Client.UploadProgress> to <xr
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> | The bytes of the chunks that the service has acknowledged, and, on some platforms, of the chunks being sent (see below). |
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.Length> | The length of the file. |
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsProcessing> | `true` once the service has every chunk and the upload is being completed, while the handler runs. |
-| <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse> | `true` while a request without file content waits for its response: the creation of an upload in chunks, the reads of its status, its completion until the response starts, and the cancellation of its handler. A request that is made again after a failure waits through the waits between its attempts, until one is answered or it fails for good, and the completion also through the reads of the status between its attempts. `false` while chunks and direct uploads are sent, which ends the completion's wait when chunks are sent again. |
+| <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse> | `true` while a request that carries no file content is waiting for its response (see below). |
+
+These requests carry no file content: creating an upload in chunks, reading its status, completing it (until the response starts) and cancelling its handler.
+
+- While such a request is retried after a failure, <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse> stays `true` through the pauses between attempts, until an attempt is answered or the request fails for good.
+- While a completion is retried, the status reads between its attempts also count as waiting.
+- The value is `false` while chunks or a direct upload are being sent, including when a completion finds missing chunks and sends them again.
 
 What <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> counts depends on the platform:
 

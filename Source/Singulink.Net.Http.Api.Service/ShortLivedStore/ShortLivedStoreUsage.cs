@@ -39,8 +39,8 @@ public sealed class ShortLivedStoreUsage
     public DateTimeOffset? LastRefusedWriteUtc { get; init; }
 
     /// <summary>
-    /// Gets the number of entries that the store removed before they expired to make room for new ones, since it was created, or <see langword="null"/> if
-    /// the store doesn't remove entries to make room or doesn't report it.
+    /// Gets the number of entries that the store has removed to make room before they expired, counted since the store was created, or <see langword="null"/>
+    /// if the store doesn't remove entries to make room or doesn't report it.
     /// </summary>
     /// <remarks>
     /// A <see cref="MemoryShortLivedStore"/> removes entries to make room when its <see cref="MemoryShortLivedStoreOptions.WhenFull"/> is

@@ -117,8 +117,8 @@ public abstract partial class ApiClientBase
     protected virtual TimeSpan RequestTimeout => _parentClient?.RequestTimeout ?? DefaultRequestTimeout;
 
     /// <summary>
-    /// Gets a value indicating whether the client sends idempotency keys with its write requests. If a parent client exists, returns the parent's value by
-    /// default; otherwise <see langword="true"/>.
+    /// Gets a value indicating whether the client sends idempotency keys with its write requests. Default is the parent client's value, or
+    /// <see langword="true"/> for a client without a parent.
     /// </summary>
     /// <remarks>
     /// <para>

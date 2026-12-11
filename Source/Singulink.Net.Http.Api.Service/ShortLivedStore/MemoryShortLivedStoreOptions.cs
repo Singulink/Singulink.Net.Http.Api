@@ -54,7 +54,7 @@ public sealed class MemoryShortLivedStoreOptions
 
     /// <summary>
     /// Gets or sets what the store does when a write needs more room than <see cref="MaxSize"/> leaves, after expired entries are removed. Default is
-    /// <see cref="MemoryShortLivedStoreFullMode.Refuse"/>, and <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/> in the named options of
+    /// <see cref="MemoryShortLivedStoreFullMode.Refuse"/>, and <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/> for the store of
     /// <see cref="ShortLivedStoreKeys.IdempotencyKeys"/>.
     /// </summary>
     /// <remarks>
@@ -63,9 +63,9 @@ public sealed class MemoryShortLivedStoreOptions
     /// (<see cref="ApiErrorCodes.ShortLivedStoreFull"/>), and a warning is logged, at most once a minute.
     /// </para>
     /// <para>
-    /// <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/>: the entries that were written longest ago are removed until the store is at most 90% full
-    /// with the new entry, values and counters alike, whatever their lifetimes, and a warning is logged, at most once a minute. A value or counter larger
-    /// than <see cref="MaxSize"/> is still refused.
+    /// <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/>: the oldest-written entries (values and counters, whatever their lifetimes) are removed until
+    /// the store, with the new entry, is at most 90% full, and a warning is logged, at most once a minute. A value or counter larger than <see cref="MaxSize"/>
+    /// is still refused.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a value of <see cref="MemoryShortLivedStoreFullMode"/>.</exception>

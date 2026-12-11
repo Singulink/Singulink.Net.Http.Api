@@ -60,7 +60,7 @@ public static class ApiErrorCodes
     public const string CloudflareRangesUnavailable = "cloudflare-ranges-unavailable";
 
     /// <summary>
-    /// The request's <c>Idempotency-Key</c> header is not a valid idempotency key, or the request has more than one.
+    /// The request's <c>Idempotency-Key</c> header is not a valid idempotency key, or holds more than one key.
     /// </summary>
     /// <remarks>
     /// Reported as a <see cref="BadRequestApiException"/> by the idempotency keys of the <c>Singulink.Net.Http.Api.Service</c> package.
@@ -76,7 +76,7 @@ public static class ApiErrorCodes
     public const string IdempotencyKeyMismatch = "idempotency-key-mismatch";
 
     /// <summary>
-    /// The first request with the request's idempotency key was still running when the request stopped waiting for its answer.
+    /// The first request with the request's idempotency key was still running when the request stopped waiting for its response.
     /// </summary>
     /// <remarks>
     /// Reported as a <see cref="ConflictApiException"/> by the idempotency keys of the <c>Singulink.Net.Http.Api.Service</c> package, with
@@ -85,11 +85,11 @@ public static class ApiErrorCodes
     public const string IdempotencyKeyInProgress = "idempotency-key-in-progress";
 
     /// <summary>
-    /// The first request with the request's idempotency key finished, but its answer was too large to be kept, so it can't be given again.
+    /// The first request with the request's idempotency key finished, but its response was too large to be kept, so it can't be given again.
     /// </summary>
     /// <remarks>
-    /// Reported as a <see cref="ConflictApiException"/> by the idempotency keys of the <c>Singulink.Net.Http.Api.Service</c> package. The request is not run
-    /// again.
+    /// Reported as a <see cref="ConflictApiException"/> by the idempotency keys of the <c>Singulink.Net.Http.Api.Service</c> package. The request doesn't reach
+    /// the endpoint.
     /// </remarks>
     public const string IdempotencyKeyAnswerTooLarge = "idempotency-key-answer-too-large";
 }

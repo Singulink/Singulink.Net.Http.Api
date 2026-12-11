@@ -86,8 +86,7 @@ public static class WebApplicationExtensions
     }
 
     /// <summary>
-    /// Configures the application to use idempotency keys, which run a write request with an <c>Idempotency-Key</c> header once for its requester and key
-    /// and give the first one's answer to the requests with the same requester and key after it, as the idempotency keys guide describes.
+    /// Adds the idempotency key middleware, which answers repeats of write requests with the first request's response.
     /// </summary>
     /// <param name="app">The application.</param>
     /// <remarks>
@@ -95,9 +94,13 @@ public static class WebApplicationExtensions
     /// Requires <see cref="ServiceCollectionExtensions.AddIdempotencyKeys{TSessionToken}(IServiceCollection, Action{IdempotencyKeyOptions}?)"/>.
     /// </para>
     /// <para>
-    /// The middleware covers the requests that reach it, and answers the repeated ones itself, so it is placed after the middleware that must see every
-    /// request or add to every answer, such as CORS (see <see cref="UseAllowedOrigins"/>), authentication and rate limiting, and after the routing
-    /// middleware if the app adds it, since it reads the request's endpoint.
+    /// The middleware passes a write request with an <c>Idempotency-Key</c> header to its endpoint once for its requester and key, and answers the later
+    /// requests with the same requester and key with the first one's response.
+    /// </para>
+    /// <para>
+    /// It answers repeats itself, so it is placed after the middleware that must see every request or add to every response, such as CORS (see
+    /// <see cref="UseAllowedOrigins"/>), authentication and rate limiting. If the app calls <c>UseRouting</c>, it is placed after that too, since it reads the
+    /// request's endpoint.
     /// </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException"><see cref="ServiceCollectionExtensions.AddIdempotencyKeys{TSessionToken}"/> was not called.</exception>

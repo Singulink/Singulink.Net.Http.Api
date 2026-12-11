@@ -6,20 +6,25 @@ namespace Singulink.Net.Http.Api.Client;
 /// <remarks>
 /// <para>
 /// A client whose <see cref="ApiClientBase.SendsIdempotencyKeys"/> is <see langword="true"/> sends an <c>Idempotency-Key</c> header with a new random key on
-/// every <c>POST</c>, <c>PUT</c>, <c>PATCH</c> and <c>DELETE</c> to the host of its base address, except a request that has the header already and the
-/// requests of uploads, which are safe to repeat by the upload's ID. A service with idempotency keys runs a request once for its requester and key, and
-/// answers the requests with the same key after it with the first one's answer. A client that doesn't send keys sends none within a run either: the
+/// every <c>POST</c>, <c>PUT</c>, <c>PATCH</c> and <c>DELETE</c> to the host of its base address, except a request that has the header already and the requests
+/// of uploads, which are safe to repeat by the upload's ID. A service with idempotency keys passes a request to its endpoint once for its requester and key,
+/// and answers the later requests with the same key with the first one's response. A client that doesn't send keys sends none within a run either: the
 /// operation runs as it would without this object.
 /// </para>
 /// <para>
-/// While an operation runs through <see cref="RunAsync(Func{Task})"/>, its write requests get this object's keys instead: in each run, the first write
-/// request with a method and URL gets the key that the first such request of the earlier runs got, the second the second's, and so on, and a request that
-/// has no such request in the earlier runs gets a new key, so a request that the operation sends again within a run gets a new key too. Requests with the
-/// same method and URL that are sent at the same time can get each other's keys in another run. The keys reach the requests through the execution
-/// context, so they reach the requests that the operation sends from any client. An operation that an operation runs through another instance gets the
-/// keys of that instance, and one that it runs directly through the same instance is part of the run, whose requests it goes on counting. Only a run
-/// started directly within a run of the same instance continues it: one started within a run of another instance, which itself runs within a run of this
-/// one, starts a run of its own.
+/// A run is one call of <see cref="RunAsync(Func{Task})"/>, whose write requests get this object's keys. Within a run, write requests are matched to the
+/// earlier runs by method, URL and order: the first <c>POST /notes</c> gets the key of the first <c>POST /notes</c> of the earlier runs, the second the
+/// second's, and so on. A request with no match gets a new key, so a request that the operation sends a second time within one run gets a new key.
+/// </para>
+/// <para>
+/// Requests with the same method and URL that are sent at the same time can swap keys between runs.
+/// </para>
+/// <para>
+/// The keys flow through the execution context, so they reach the requests that the operation sends from any client.
+/// </para>
+/// <para>
+/// Calling <see cref="RunAsync(Func{Task})"/> of the same instance inside a run continues that run. Calling it on another instance starts a run of that
+/// instance. If a run of another instance comes in between, a call of this instance inside it starts a run of its own.
 /// </para>
 /// <para>
 /// An instance is meant for one operation and the attempts to run it: it keeps the key of every request of its runs for as long as it lives. It can run

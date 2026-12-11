@@ -56,7 +56,7 @@ The codes of [idempotency keys](../guides/idempotency-keys.md), in <xref:Singuli
 | `idempotency-key-invalid` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyInvalid> | 400 | The request's `Idempotency-Key` header holds more than one key, an empty key, or a key of more than 255 characters or with characters other than printable ASCII. |
 | `idempotency-key-mismatch` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyMismatch> | 422 | The key was used for another request of the same requester: one with another method, path, query or body. |
 | `idempotency-key-in-progress` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyInProgress> | 409 | The first request with the key was still running when the request stopped waiting for it. It has a `Retry-After` of a second, and <xref:Singulink.Net.Http.Api.Client.ApiFailures.IsTransient*?displayProperty=nameWithType> is `true` for it. |
-| `idempotency-key-answer-too-large` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyAnswerTooLarge> | 409 | The first request with the key finished, but its answer was larger than the service remembers, so it can't be given again. |
+| `idempotency-key-answer-too-large` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyAnswerTooLarge> | 409 | The first request with the key finished, but its response was larger than the service remembers, so it can't be given again. |
 
 ## Sign-In Codes
 

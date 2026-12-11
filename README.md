@@ -146,7 +146,7 @@ Installed with `Singulink.Net.Http.Api.Client.WinUI`, and has no public API.
 
 ## Upgrading to 7.0
 
-Version 7.0 lines every package up past `Singulink.Net.Http.Api.Client.WinUI`, which was at 6.0, and removes or changes no public API. Clients send idempotency keys by default, so a browser app that calls a service on another origin needs the service's CORS policy to allow the `Idempotency-Key` header. See [Upgrading to 7.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-7.html) for details.
+All packages now share one version number, 7.0, which is the next major version after `Singulink.Net.Http.Api.Client.WinUI` 6.0. It removes or changes no public API. Clients send idempotency keys by default, so a browser app that calls a service on another origin needs the service's CORS policy to allow the `Idempotency-Key` header. See [Upgrading to 7.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-7.html) for details.
 
 ## Upgrading to 5.0
 

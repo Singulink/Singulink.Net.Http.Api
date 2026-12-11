@@ -85,7 +85,7 @@ builder.Services.AddShortLivedStore(options => options.MaxSize = 64 * 1024 * 102
 builder.Services.Configure<MemoryShortLivedStoreOptions>(ShortLivedStoreKeys.Uploads, options => options.MaxSize = 32 * 1024 * 1024);
 ```
 
-Everything that uses one store shares its size, so the app's values, the sign-in state, the rate limit counts, the counts of open uploads and the answers of idempotency keys each have a size of their own. The uploads short-lived store holds two counters for each user who has open uploads or had some in the last 15 minutes, and one for all users. It keeps each of these counters once for every machine whose servers count their own open uploads.
+Everything that uses one store shares its size, so the app's values, the sign-in state, the rate limit counts, the counts of open uploads and the responses that idempotency keys remember each have a size of their own. The uploads short-lived store holds two counters for each user who has open uploads or had some in the last 15 minutes, and one for all users. It keeps each of these counters once for every machine whose servers count their own open uploads.
 
 #### When a memory store is full
 
@@ -94,7 +94,7 @@ The size is an estimate: each entry counts 2 bytes per character of its key and 
 | Setting | What the store does |
 | --- | --- |
 | <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.Refuse> | Refuses the write, as described below. The default, except for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
-| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.EvictOldest> | Removes the entries that were written longest ago, values and counters alike and whatever their lifetimes, until it is at most 90% full with the new entry. A warning is logged, at most once a minute. A value or counter larger than the whole store is still refused. The default for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
+| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.EvictOldest> | Removes the oldest-written entries (values and counters, whatever their lifetimes) until the store, with the new entry, is at most 90% full. A warning is logged, at most once a minute. A value or counter larger than the whole store is still refused. The default for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
 
 ```csharp
 // The store of the app's own values.

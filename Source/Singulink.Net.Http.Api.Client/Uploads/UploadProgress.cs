@@ -53,11 +53,18 @@ public readonly record struct UploadProgress
     /// Gets a value indicating whether a request of the upload without file content has been sent and has no response yet.
     /// </summary>
     /// <remarks>
-    /// The requests without file content are the creation of an upload in chunks, the reads of its status, its completion until the response starts, and
-    /// the cancellation of its handler. A request that is made again after a failure waits through the waits between its attempts, until one is answered
-    /// or it fails for good, and the completion also through the reads of the status between its attempts. The value is <see langword="false"/> while
-    /// chunks and direct uploads are sent, whose written bytes <see cref="BytesUploaded"/> counts instead, so the completion's wait ends when chunks are sent
-    /// again.
+    /// <para>
+    /// The requests without file content are creating an upload in chunks, reading its status, completing it (until the response starts) and cancelling its
+    /// handler.
+    /// </para>
+    /// <para>
+    /// While such a request is retried after a failure, the value stays <see langword="true"/> through the pauses between attempts, until an attempt is
+    /// answered or the request fails for good. While a completion is retried, the status reads between its attempts also count as waiting.
+    /// </para>
+    /// <para>
+    /// The value is <see langword="false"/> while chunks or a direct upload are being sent, whose written bytes <see cref="BytesUploaded"/> counts instead,
+    /// including when a completion finds missing chunks and sends them again.
+    /// </para>
     /// </remarks>
     public bool IsWaitingForResponse { get; }
 }

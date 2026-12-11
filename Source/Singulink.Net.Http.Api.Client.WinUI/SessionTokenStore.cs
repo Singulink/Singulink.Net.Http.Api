@@ -8,12 +8,12 @@ using Windows.Storage;
 namespace Singulink.Net.Http.Api.Client;
 
 /// <summary>
-/// Keeps the token of a persistent session between app launches, for the session token and the session token changed callback of an API client: on
-/// Android in the app's password vault, which encrypts it with an Android Keystore key; on iOS in a keychain item that only this device can read, once it
-/// has been unlocked since it was turned on; on Uno Platform desktop in the app's local settings, encrypted for the Windows user with DPAPI on Windows and
-/// unencrypted on Linux and macOS; and in Windows App SDK apps, packaged or not, in a file encrypted for the Windows user with DPAPI, by default in a folder
-/// named after the app's entry assembly in the user's local application data folder (see <see cref="FolderPath"/>). WebAssembly apps keep no token, since
-/// the browser holds the session cookie: <see cref="Read"/> returns <see langword="null"/> and <see cref="Write(string?)"/> does nothing.
+/// Keeps the token of a persistent session between app launches, for the session token and the session token changed callback of an API client: on Android in
+/// the app's password vault, which encrypts it with an Android Keystore key; on iOS in a keychain item that only this device can read, available from the first
+/// unlock after the device starts; on Uno Platform desktop in the app's local settings, encrypted for the Windows user with DPAPI on Windows and unencrypted on
+/// Linux and macOS; and in Windows App SDK apps, packaged or not, in a file encrypted for the Windows user with DPAPI, by default in a folder named after the
+/// app's entry assembly in the user's local application data folder (see <see cref="FolderPath"/>). WebAssembly apps keep no token, since the browser holds the
+/// session cookie: <see cref="Read"/> returns <see langword="null"/> and <see cref="Write(string?)"/> does nothing.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,10 +23,10 @@ namespace Singulink.Net.Http.Api.Client;
 /// until the next write.
 /// </para>
 /// <para>
-/// A write that fails leaves the token that was stored before it: on iOS the stored item is changed in place, and elsewhere the stored token is replaced
-/// as a whole. If the service refreshed the session in the meantime, that token is of an older generation, so when the app presents it at its next
-/// launch, the service ends the session as one whose cookie was stolen, unless a later write succeeded first. On Android before version 6.0, the password
-/// vault can't be used, so reads and writes fail and no token is stored.
+/// A write that fails leaves the token that was stored before it: on iOS the stored item is changed in place, and elsewhere the stored token is replaced as a
+/// whole. If the service had refreshed the session since the stored token was written, the stored token is out of date. Unless a later write succeeds, the app
+/// presents it at its next launch, and the service treats it as stolen and ends the session. On Android before version 6.0, the password vault can't be used,
+/// so reads and writes fail and no token is stored.
 /// </para>
 /// <para>
 /// On iOS and Android, a token that an earlier version kept in the app's local settings under <see cref="Name"/>, unencrypted, is moved into the keychain
@@ -49,9 +49,9 @@ public sealed class SessionTokenStore
     /// <summary>
     /// Initializes a new instance of the <see cref="SessionTokenStore"/> class.
     /// </summary>
-    /// <param name="name">The name that the token is stored under: the user name in the password vault on Android, which compares names ignoring case,
-    /// the account of the keychain item on iOS, the key in the local settings on Uno Platform desktop, and the name of the file in Windows App SDK apps, with
-    /// a <c>.dat</c> extension, so there it must be a valid file name. Default is <c>"SessionToken"</c>.</param>
+    /// <param name="name">The name that the token is stored under: the user name in the password vault on Android, which compares names ignoring case, the
+    /// account of the keychain item on iOS, the key in the local settings on Uno Platform desktop, and the name of the file in Windows App SDK apps, with a
+    /// <c>.dat</c> extension. In Windows App SDK apps it must therefore be a valid file name. Default is <c>"SessionToken"</c>.</param>
     /// <param name="errorHandler">A callback that receives the exceptions of reads and writes that failed. Default is <see langword="null"/>, which ignores
     /// them.</param>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty, or in Windows App SDK apps, not a valid file name.</exception>

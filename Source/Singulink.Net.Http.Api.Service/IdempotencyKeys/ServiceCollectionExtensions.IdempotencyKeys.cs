@@ -12,7 +12,7 @@ public static partial class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the services of idempotency keys, whose middleware is placed with
-    /// <see cref="WebApplicationExtensions.UseIdempotencyKeys(IApplicationBuilder)"/>, as the idempotency keys guide describes.
+    /// <see cref="WebApplicationExtensions.UseIdempotencyKeys(IApplicationBuilder)"/>.
     /// </summary>
     /// <typeparam name="TSessionToken">The session token type of the app's session handling, whose user is who a request is made for unless
     /// <see cref="IdempotencyKeyOptions.RequesterResolver"/> is set.</typeparam>
@@ -20,8 +20,8 @@ public static partial class ServiceCollectionExtensions
     /// <param name="configure">An optional action to configure options, which are validated when the application starts.</param>
     /// <remarks>
     /// <para>
-    /// Claims and answers are kept in the <see cref="IShortLivedStore"/> of <see cref="ShortLivedStoreKeys.IdempotencyKeys"/>, which this registers unless one
-    /// is registered (see <see cref="AddShortLivedStore"/>).
+    /// Claims and responses are kept in the <see cref="IShortLivedStore"/> of <see cref="ShortLivedStoreKeys.IdempotencyKeys"/>, which this registers unless
+    /// one is registered (see <see cref="AddShortLivedStore"/>).
     /// </para>
     /// <para>
     /// The application fails to start if <see cref="WebApplicationExtensions.UseIdempotencyKeys(IApplicationBuilder)"/> is not called, or if session handling

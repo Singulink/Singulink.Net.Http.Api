@@ -9,7 +9,7 @@ using Singulink.Net.Http.Api.Service.Uploads;
 namespace Singulink.Net.Http.Api.Service;
 
 /// <summary>
-/// Write requests with an idempotency key: the first runs, and the requests with the same requester and key after it get its answer.
+/// Write requests with an idempotency key: the first runs, and the requests with the same requester and key after it get its response.
 /// </summary>
 [PrefixTestClass]
 public sealed class IdempotencyKeyTests
@@ -22,7 +22,7 @@ public sealed class IdempotencyKeyTests
     private CancellationToken CancellationToken => TestContext.CancellationToken;
 
     [TestMethod]
-    public async Task Copy_AfterTheAnswer_GetsTheAnswer_WithoutRunningTheEndpoint()
+    public async Task Copy_AfterTheResponse_GetsTheResponse_WithoutRunningTheEndpoint()
     {
         int runs = 0;
 
@@ -49,7 +49,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task Copy_WhileTheFirstRuns_WaitsForItsAnswer()
+    public async Task Copy_WhileTheFirstRuns_WaitsForItsResponse()
     {
         int runs = 0;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -79,7 +79,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task CopiesSentAtTheSameTime_RunTheEndpointOnce_AndAllGetItsAnswer()
+    public async Task CopiesSentAtTheSameTime_RunTheEndpointOnce_AndAllGetItsResponse()
     {
         int runs = 0;
 
@@ -212,7 +212,7 @@ public sealed class IdempotencyKeyTests
     [DataRow(404)]
     [DataRow(409)]
     [DataRow(422)]
-    public async Task FirstThatFailsWithAnAnswerAboutTheRequest_IsRemembered(int status)
+    public async Task FirstThatFailsWithAResponseAboutTheRequest_IsRemembered(int status)
     {
         int runs = 0;
 
@@ -285,25 +285,25 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task AnswerLargerThanTheLimit_IsGivenOnce_AndCopiesAreRefused()
+    public async Task ResponseLargerThanTheLimit_IsGivenOnce_AndCopiesAreRefused()
     {
         int runs = 0;
 
         await using var host = await StartAsync(
             app => app.MapPost("/notes", (SavedNote note) => note with { Id = Interlocked.Increment(ref runs), Text = new string('x', 2000) }),
-            options => options.MaxAnswerSize = 1000);
+            options => options.MaxResponseSize = 1000);
 
         using var first = await SendAsync(host, "/notes", "k1", "ann", new SavedNote(0, "Hello"));
         using var copy = await SendAsync(host, "/notes", "k1", "ann", new SavedNote(0, "Hello"));
 
         (await first.Content.ReadFromJsonAsync<SavedNote>(CancellationToken)).ShouldNotBeNull().Text.Length.ShouldBe(2000);
-        await UploadTestHost.ShouldBeErrorAsync(copy, HttpStatusCode.Conflict, ApiErrorCodes.IdempotencyKeyAnswerTooLarge);
+        await UploadTestHost.ShouldBeErrorAsync(copy, HttpStatusCode.Conflict, ApiErrorCodes.IdempotencyKeyResponseTooLarge);
         runs.ShouldBe(1);
     }
 
     [TestMethod]
     [DataRow(100, DisplayName = "No room for the claim")]
-    [DataRow(2000, DisplayName = "No room for the answer")]
+    [DataRow(2000, DisplayName = "No room for the response")]
     public async Task StoreThatRefusesAWrite_LetsTheRequestsRun_AndLogsAWarningOnce(int storeSize)
     {
         int runs = 0;
@@ -395,7 +395,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task SignInAnswer_IsNotRemembered_AndCookiesAreNeverGivenAgain()
+    public async Task SignInResponse_IsNotRemembered_AndCookiesAreNeverGivenAgain()
     {
         int signIns = 0;
         int preferences = 0;
@@ -485,7 +485,7 @@ public sealed class IdempotencyKeyTests
         using var firstResponse = await first;
         firstResponse.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
 
-        // The copy's claim holds, so a later copy waits for the copy's answer.
+        // The copy's claim holds, so a later copy waits for the copy's response.
         var later = SendAsync(host, "/notes", "k1", "ann", new SavedNote(0, "Hello"));
         await laterWaits.Task.WaitAsync(TimeSpan.FromSeconds(10), CancellationToken);
         later.IsCompleted.ShouldBeFalse();
@@ -520,13 +520,13 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task ClientThatSendsTheOperationAgain_AfterTheConnectionDropped_GetsTheAnswerOfTheFirstRun()
+    public async Task ClientThatSendsTheOperationAgain_AfterTheConnectionDropped_GetsTheResponseOfTheFirstRun()
     {
         int runs = 0;
 
         await using var host = await StartAsync(
             app => app.MapPost("/notes", (SavedNote note, HttpContext context) => {
-                // The service saves the note, but the connection drops before the answer reaches the client.
+                // The service saves the note, but the connection drops before the response reaches the client.
                 if (Interlocked.Increment(ref runs) is 1)
                     context.Abort();
 
@@ -548,7 +548,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task AnswerWrittenAfterTheClientIsGone_IsRememberedWhole()
+    public async Task ResponseWrittenAfterTheClientIsGone_IsRememberedWhole()
     {
         int runs = 0;
         string text = new('x', 40_000);
@@ -570,7 +570,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task StreamAnswerWrittenAfterTheClientIsGone_IsRememberedWholeOrNotAtAll()
+    public async Task StreamResponseWrittenAfterTheClientIsGone_IsRememberedWholeOrNotAtAll()
     {
         int runs = 0;
         byte[] content = Enumerable.Range(0, 40_000).Select(i => (byte)i).ToArray();
@@ -590,14 +590,14 @@ public sealed class IdempotencyKeyTests
         copy.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await copy.Content.ReadAsByteArrayAsync(CancellationToken)).ShouldBe(content);
 
-        // The cut answer was not remembered, so the copy ran.
+        // The cut response was not remembered, so the copy ran.
         runs.ShouldBe(2);
     }
 
     [TestMethod]
     [DataRow(true, DisplayName = "Compression before the middleware")]
     [DataRow(false, DisplayName = "Compression between the middleware and the endpoint")]
-    public async Task CompressedAnswer_IsGivenAgainCompressed_AndDecodesToTheFirstAnswer(bool compressesFirst)
+    public async Task CompressedResponse_IsGivenAgainCompressed_AndDecodesToTheFirstResponse(bool compressesFirst)
     {
         int runs = 0;
 

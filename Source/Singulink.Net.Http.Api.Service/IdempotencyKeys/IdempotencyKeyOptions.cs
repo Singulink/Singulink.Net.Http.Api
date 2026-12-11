@@ -55,10 +55,10 @@ public sealed class IdempotencyKeyOptions
     /// </summary>
     /// <remarks>
     /// The first request with a larger response body gets its response as usual, and its repeats fail with
-    /// <see cref="ApiErrorCodes.IdempotencyKeyAnswerTooLarge"/> without reaching the endpoint. With zero, only responses without a body are remembered.
+    /// <see cref="ApiErrorCodes.IdempotencyKeyResponseTooLarge"/> without reaching the endpoint. With zero, only responses without a body are remembered.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
-    public int MaxAnswerSize {
+    public int MaxResponseSize {
         get;
         set {
             EnsureNotFrozen();

@@ -35,7 +35,7 @@ internal static class ShortLivedKeys
     // colon.
     public const string UploadCancel = "httpapi:upload-cancel:";
 
-    // The claim or answer of an idempotency key: {name}{hash}, where hash is the base64url SHA-256 of the requester and the key (see
+    // The claim or response of an idempotency key: {name}{hash}, where hash is the base64url SHA-256 of the requester and the key (see
     // IdempotencyKeyMiddleware).
     public const string IdempotencyKey = "httpapi:idempotency-key:";
 }

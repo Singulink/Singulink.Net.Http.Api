@@ -113,7 +113,7 @@ internal sealed class HttpApiMetrics
             "httpapi.session.hub_connections_ended", "{connection}", "Hub connections ended by a recheck because their session ended.");
 
         _idempotencyReplays = meter.CreateCounter<long>(
-            "httpapi.idempotency.replays", "{request}", "Requests answered with the remembered answer of the first request with their idempotency key.");
+            "httpapi.idempotency.replays", "{request}", "Repeats that got the remembered response of the first request with their idempotency key.");
         _idempotencyWaits = meter.CreateCounter<long>(
             "httpapi.idempotency.waits", "{request}", "Requests that waited for the first request with their idempotency key to finish.");
         _idempotencyRejections = meter.CreateCounter<long>(
@@ -121,7 +121,7 @@ internal sealed class HttpApiMetrics
         _idempotencyUnprotected = meter.CreateCounter<long>(
             "httpapi.idempotency.unprotected",
             "{request}",
-            "Requests with an idempotency key that ran, or whose answer was not remembered, because the short-lived store or the requester failed.");
+            "Requests with an idempotency key that went unprotected, or whose response was not remembered, because the store or requester resolver failed.");
     }
 
     /// <summary>
@@ -204,7 +204,7 @@ internal sealed class HttpApiMetrics
     public void IdempotencyWaited() => _idempotencyWaits.Add(1);
 
     /// <summary>
-    /// Counts a request with an idempotency key that was refused: <c>mismatch</c>, <c>in_progress</c> or <c>answer_too_large</c>.
+    /// Counts a request with an idempotency key that was refused: <c>mismatch</c>, <c>in_progress</c> or <c>response_too_large</c>.
     /// </summary>
     public void IdempotencyRejected(string reason) => _idempotencyRejections.Add(1, new KeyValuePair<string, object?>(IdempotencyReasonTag, reason));
 

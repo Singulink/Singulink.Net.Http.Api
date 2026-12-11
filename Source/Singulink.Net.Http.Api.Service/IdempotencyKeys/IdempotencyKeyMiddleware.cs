@@ -10,19 +10,20 @@ using Microsoft.Net.Http.Headers;
 namespace Singulink.Net.Http.Api.Service;
 
 /// <summary>
-/// Runs a write request with an <c>Idempotency-Key</c> header once for its requester and key, and answers the requests with the same requester and key
-/// after it with the first one's answer, as the idempotency keys guide describes.
+/// Passes a write request with an <c>Idempotency-Key</c> header to its endpoint once for its requester and key, and answers the later requests with the same
+/// requester and key with the first one's response.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The first request claims the requester's key in the <see cref="IShortLivedStore"/> of <see cref="ShortLivedStoreKeys.IdempotencyKeys"/> with
-/// <see cref="IShortLivedStore.TryAddAsync"/>, runs, and replaces the claim with its answer, or removes it if the answer is not one to remember. A request
-/// that finds the claim checks the store every 100 milliseconds until it finds the answer, finds nothing and claims the key itself, or stops waiting.
+/// <see cref="IShortLivedStore.TryAddAsync"/>, runs, and replaces the claim with its response, or removes it if the response is not one to remember. A
+/// repeat that finds the claim checks the store every 100 milliseconds until it finds the response, finds nothing and claims the key itself, or stops
+/// waiting.
 /// </para>
 /// <para>
-/// The middleware sits after CORS, so that the answers it gives carry the CORS headers, and so after the app's exception middleware. It runs the rest of
-/// the pipeline of a request it protects through an <see cref="ApiExceptionMiddleware"/> of its own, so that the API errors of the endpoint are answers it
-/// can remember.
+/// The middleware sits after CORS, so that the responses it gives carry the CORS headers, and so after the app's exception middleware. It runs the rest
+/// of the pipeline of a request it protects through an <see cref="ApiExceptionMiddleware"/> of its own, so that the API errors of the endpoint are
+/// responses it can remember.
 /// </para>
 /// </remarks>
 internal sealed partial class IdempotencyKeyMiddleware
@@ -105,7 +106,7 @@ internal sealed partial class IdempotencyKeyMiddleware
         HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
 
     // Runs the endpoint of a protected request inside the middleware's ApiExceptionMiddleware, and records that it failed: a failure that the exception
-    // middleware resolves to an API error while the client is gone ends the request without a response, which is not an answer.
+    // middleware resolves to an API error while the client is gone ends the request without a response, which is not one to remember.
     private static async Task RunEndpointAsync(HttpContext context, RequestDelegate next)
     {
         try
@@ -119,16 +120,16 @@ internal sealed partial class IdempotencyKeyMiddleware
         }
     }
 
-    // Whether the endpoint ended without finishing its answer because the client is gone: it failed, and the exception middleware wrote no API error for
+    // Whether the endpoint ended without finishing its response because the client is gone: it failed, and the exception middleware wrote no API error for
     // the failure, or it left an empty error response (a body that is too large, a content type it doesn't accept) that the exception middleware didn't
     // fill in. Read before the response is completed, which starts it.
     private static bool IsUnfinished(HttpContext context) =>
         context.RequestAborted.IsCancellationRequested &&
         (context.Items.ContainsKey(EndpointFailedKey) || BadRequestMapping.FromEmptyResponse(context) is not null);
 
-    // Answers about the request are remembered. Answers about the caller's or the server's situation at the time are not, so that a retry isn't stuck with
-    // them: authentication (401, 407), access (403), timing (408, 425, 429), preconditions such as the user ID precondition (412, 428), misdirection (421),
-    // header size (431) and server errors.
+    // Responses about the request are remembered. Responses about the caller's or the server's situation at the time are not, so that a repeat isn't stuck
+    // with them: authentication (401, 407), access (403), timing (408, 425, 429), preconditions such as the user ID precondition (412, 428), misdirection
+    // (421), header size (431) and server errors.
     private static bool IsRemembered(int status) =>
         status is >= 200 and < 500 and not (401 or 403 or 407 or 408 or 412 or 421 or 425 or 428 or 429 or 431);
 
@@ -264,7 +265,7 @@ internal sealed partial class IdempotencyKeyMiddleware
                 return;
             }
 
-            if (entry.State is IdempotencyKeyEntryState.Answer)
+            if (entry.State is IdempotencyKeyEntryState.Response)
             {
                 await ReplayAsync(context, entry);
                 return;
@@ -272,9 +273,9 @@ internal sealed partial class IdempotencyKeyMiddleware
 
             if (entry.State is IdempotencyKeyEntryState.TooLarge)
             {
-                await RejectAsync(context, "answer_too_large", new ConflictApiException(
-                    "The first request with the request's idempotency key finished, but its answer was too large to be kept, so it can't be given again.") {
-                    ErrorCode = ApiErrorCodes.IdempotencyKeyAnswerTooLarge,
+                await RejectAsync(context, "response_too_large", new ConflictApiException(
+                    "The first request with the request's idempotency key finished, but its response was too large to be kept, so it can't be given again.") {
+                    ErrorCode = ApiErrorCodes.IdempotencyKeyResponseTooLarge,
                 });
 
                 return;
@@ -306,7 +307,7 @@ internal sealed partial class IdempotencyKeyMiddleware
     private async Task RunAsync(HttpContext context, string storeKey, string run, string fingerprint)
     {
         var bodyFeature = context.Features.GetRequiredFeature<IHttpResponseBodyFeature>();
-        var capture = new IdempotencyKeyCaptureStream(bodyFeature.Stream, _options.MaxAnswerSize, context.Response.Headers, context.RequestAborted);
+        var capture = new IdempotencyKeyCaptureStream(bodyFeature.Stream, _options.MaxResponseSize, context.Response.Headers, context.RequestAborted);
         var captureFeature = new StreamResponseBodyFeature(capture, bodyFeature);
         context.Features.Set<IHttpResponseBodyFeature>(captureFeature);
         bool isUnfinished;
@@ -330,8 +331,8 @@ internal sealed partial class IdempotencyKeyMiddleware
         var response = context.Response;
         int status = response.StatusCode;
 
-        // An answer that the endpoint didn't finish is not one to give again, such as a file whose copy stopped when the client went away. A sign-in's or
-        // sign-out's answer is not remembered: its session cookie must not be kept or given again.
+        // A response that the endpoint didn't finish is not one to give again, such as a file whose copy stopped when the client went away. A sign-in's or
+        // sign-out's response is not remembered: its session cookie must not be kept or given again.
         if (isUnfinished ||
             (response.ContentLength is { } contentLength && contentLength != capture.WrittenLength) ||
             !IsRemembered(status) ||
@@ -341,10 +342,10 @@ internal sealed partial class IdempotencyKeyMiddleware
             return;
         }
 
-        var answer = capture.IsOverLimit
+        var remembered = capture.IsOverLimit
             ? new IdempotencyKeyEntry { State = IdempotencyKeyEntryState.TooLarge, Fingerprint = fingerprint, Status = status }
             : new IdempotencyKeyEntry {
-                State = IdempotencyKeyEntryState.Answer,
+                State = IdempotencyKeyEntryState.Response,
                 Fingerprint = fingerprint,
                 Status = status,
                 Headers = GetReplayedHeaders(response, capture.ContentEncoding),
@@ -353,7 +354,7 @@ internal sealed partial class IdempotencyKeyMiddleware
 
         try
         {
-            await _store.SetAsync(storeKey, Serialize(answer), _options.Lifetime, CancellationToken.None);
+            await _store.SetAsync(storeKey, Serialize(remembered), _options.Lifetime, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -425,8 +426,9 @@ internal sealed partial class IdempotencyKeyMiddleware
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "A request with an idempotency key ran without the key's protection, or its answer was not remembered, because the short-lived store " +
-            "of idempotency keys or the requester resolver failed, so a request with the same key can run again. This is logged at most once a minute.")]
+        Message = "A request with an idempotency key reached its endpoint without the key's protection, or its response was not remembered, because the " +
+            "short-lived store of idempotency keys or the requester resolver failed, so the endpoint can run again for a request with the same key. This is " +
+            "logged at most once a minute.")]
     private partial void LogUnprotected(Exception exception);
 
     [LoggerMessage(

@@ -125,7 +125,7 @@ internal sealed class StreamingResponseEndpointDataSource : EndpointDataSource, 
 
         builder.Metadata.Add(new ProducesResponseTypeMetadata(StatusCodes.Status200OK, filter.ItemType, [StreamingResponse.MediaType]));
 
-        // A stream of records is not an answer that can be given again.
+        // A stream of records is not a response that can be given again.
         builder.Metadata.Add(new DisableIdempotencyKeysAttribute());
     }
 

@@ -368,8 +368,8 @@ public abstract partial class ApiClientBase
                 }
                 catch (Exception ex) when (cancellation.IsRequested && !run.IsCancelSent)
                 {
-                    // A request that can start the handler was sent, so the service is asked to cancel the upload, and its answer tells how the upload goes on:
-                    // it ends at once, or its completion tells how it ended.
+                    // A request that can start the handler was sent, so the service is asked to cancel the upload, and its response tells how the upload goes
+                    // on: it ends at once, or its completion tells how it ended.
                     run.IsCancelSent = true;
 
                     // A cancellation that fails for good throws its failure as is, without FailUploadAsync: how the upload ended is unknown, so it isn't

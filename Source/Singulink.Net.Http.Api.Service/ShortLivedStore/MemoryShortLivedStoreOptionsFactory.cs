@@ -18,8 +18,8 @@ internal sealed class MemoryShortLivedStoreOptionsFactory(
         if (!ShortLivedStoreKeys.IsToolkitKey(name))
             return new();
 
-        // A remembered answer that is evicted only means that a request made again runs again, whereas an evicted sign-in code or rate limit count would be
-        // wrong, so only this key's store makes room rather than refusing.
+        // A remembered response that is evicted only means that the endpoint runs again for a repeat, whereas an evicted sign-in code or rate limit count
+        // would be wrong, so only this key's store makes room rather than refusing.
         var whenFull = name is ShortLivedStoreKeys.IdempotencyKeys ? MemoryShortLivedStoreFullMode.EvictOldest : MemoryShortLivedStoreFullMode.Refuse;
         return new() { MaxSize = MemoryShortLivedStoreOptions.DefaultKeyedMaxSize, WhenFull = whenFull };
     }

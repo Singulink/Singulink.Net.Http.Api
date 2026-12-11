@@ -91,5 +91,5 @@ public static class ApiErrorCodes
     /// Reported as a <see cref="ConflictApiException"/> by the idempotency keys of the <c>Singulink.Net.Http.Api.Service</c> package. The request doesn't reach
     /// the endpoint.
     /// </remarks>
-    public const string IdempotencyKeyAnswerTooLarge = "idempotency-key-answer-too-large";
+    public const string IdempotencyKeyResponseTooLarge = "idempotency-key-response-too-large";
 }

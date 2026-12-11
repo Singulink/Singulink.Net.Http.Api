@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Singulink.Net.Http.Api.Service;
 
 /// <summary>
-/// What the <see cref="IShortLivedStore"/> holds for a requester's idempotency key: the claim of the first request while it runs, or its answer.
+/// What the <see cref="IShortLivedStore"/> holds for a requester's idempotency key: the claim of the first request while it runs, or its response.
 /// </summary>
 internal sealed class IdempotencyKeyEntry
 {
@@ -22,7 +22,7 @@ internal sealed class IdempotencyKeyEntry
     public int Status { get; init; }
 
     /// <summary>
-    /// Gets the response headers that are replayed with the answer.
+    /// Gets the response headers that are replayed with the response.
     /// </summary>
     public Dictionary<string, string[]>? Headers { get; init; }
 
@@ -40,12 +40,12 @@ internal enum IdempotencyKeyEntryState
     Running = 1,
 
     /// <summary>
-    /// The first request finished, and its answer is remembered.
+    /// The first request finished, and its response is remembered.
     /// </summary>
-    Answer = 2,
+    Response = 2,
 
     /// <summary>
-    /// The first request finished, and its answer was too large to remember.
+    /// The first request finished, and its response was too large to remember.
     /// </summary>
     TooLarge = 3,
 }

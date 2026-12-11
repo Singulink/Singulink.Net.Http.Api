@@ -140,7 +140,7 @@ builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter("Sin
 | `httpapi.rate_limiting.rejections` | Counter | `{request}` | `httpapi.rate_limiting.policy`, `httpapi.rate_limiting.reason`: `limit`, `store_unavailable` |
 | `httpapi.idempotency.replays` | Counter | `{request}` | |
 | `httpapi.idempotency.waits` | Counter | `{request}` | |
-| `httpapi.idempotency.rejections` | Counter | `{request}` | `httpapi.idempotency.reason`: `mismatch`, `in_progress`, `answer_too_large` |
+| `httpapi.idempotency.rejections` | Counter | `{request}` | `httpapi.idempotency.reason`: `mismatch`, `in_progress`, `response_too_large` |
 | `httpapi.idempotency.unprotected` | Counter | `{request}` | |
 | `httpapi.session.hub_connections` | Observable up-down counter | `{connection}` | `httpapi.session.token_type` |
 | `httpapi.session.hub_connections_ended` | Counter | `{connection}` | `httpapi.session.token_type` |

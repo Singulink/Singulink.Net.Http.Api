@@ -22,7 +22,7 @@ All packages now share one version number: the packages that were at 5.1.1 go st
 
 - `AddIdempotencyKeys<TSessionToken>()` and `UseIdempotencyKeys()` on the service, with `IdempotencyKeyOptions`, and `DisableIdempotencyKeys()` and `[DisableIdempotencyKeys]` to leave endpoints out
 - `ApiClientBase.SendsIdempotencyKeys` to turn off the `Idempotency-Key` header, and `IdempotencyKeys` to run an operation again with the keys of its earlier attempt
-- Error codes `idempotency-key-invalid`, `idempotency-key-mismatch`, `idempotency-key-in-progress` and `idempotency-key-answer-too-large`; `ApiFailures.IsTransient` is `true` for `idempotency-key-in-progress`
+- Error codes `idempotency-key-invalid`, `idempotency-key-mismatch`, `idempotency-key-in-progress` and `idempotency-key-response-too-large`; `ApiFailures.IsTransient` is `true` for `idempotency-key-in-progress`
 - `ShortLivedStoreKeys.IdempotencyKeys`, with a health check and `httpapi.idempotency.*` metrics
 - `MemoryShortLivedStoreOptions.WhenFull` to evict the oldest entries instead of refusing writes, with `ShortLivedStoreUsage.EvictedEntries`, `LastEvictionUtc` and the `httpapi.short_lived_store.evictions` metric
 - `UploadProgress.IsWaitingForResponse`, for when an upload waits on a request without file content (progress is also reported when only it changes)

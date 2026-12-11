@@ -33,7 +33,7 @@ public sealed class ApiFailuresTests
         [new UnauthorizedApiException("Sign in again.") { ErrorCode = ApiErrorCodes.SignInRequired }],
         [new ServerErrorApiException("Unexpected.")],
         [new TooManyRequestsApiException("Wait.") { RetryAfter = TimeSpan.FromSeconds(1) }],
-        [new ConflictApiException("Too large.") { ErrorCode = ApiErrorCodes.IdempotencyKeyAnswerTooLarge }],
+        [new ConflictApiException("Too large.") { ErrorCode = ApiErrorCodes.IdempotencyKeyResponseTooLarge }],
         [new ApiException(HttpStatusCode.BadGateway, "The app's own error.") { ErrorCode = "upstream-failed" }],
         [new ApiException((HttpStatusCode)525, "SSL handshake failed.")],
     ];

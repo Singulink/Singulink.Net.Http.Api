@@ -4,11 +4,11 @@ namespace Singulink.Net.Http.Api.Service;
 
 /// <summary>
 /// The response body of a request with an idempotency key while its endpoint runs: it writes to the response and keeps a copy of what is written, up to a
-/// limit, so that the answer can be remembered.
+/// limit, so that the response can be remembered.
 /// </summary>
 /// <remarks>
-/// Writes that fail because the client went away are ignored, so that the endpoint finishes as it would have and its answer is still remembered for the
-/// request that the client sends again.
+/// Writes that fail because the client went away are ignored, so that the endpoint finishes as it would have and its response is still remembered for
+/// the repeat that the client sends.
 /// </remarks>
 internal sealed class IdempotencyKeyCaptureStream(Stream inner, int maxSize, IHeaderDictionary responseHeaders, CancellationToken requestAborted) : Stream
 {

@@ -175,7 +175,7 @@ Returning early when the endpoint sees the cancellation is a second trap, not a 
 
 #### Responses larger than the limit
 
-The first request with a response body larger than <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxAnswerSize> (64 KiB by default) gets its response as usual. Its repeats fail with `409` (`idempotency-key-answer-too-large`) and don't reach the endpoint, since that could make the change twice.
+The first request with a response body larger than <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxResponseSize> (64 KiB by default) gets its response as usual. Its repeats fail with `409` (`idempotency-key-response-too-large`) and don't reach the endpoint, since that could make the change twice.
 
 ## Repeats and Mismatches
 
@@ -186,7 +186,7 @@ What a request with a key gets depends on what the service holds for its request
 | Nothing, or a response that expired | Reaches the endpoint. |
 | The response of the same request | Gets that response. |
 | The claim of the same request, which is still running | Waits for the first request's response (see below). |
-| A response that was too large to remember | Fails with `409` (`idempotency-key-answer-too-large`). |
+| A response that was too large to remember | Fails with `409` (`idempotency-key-response-too-large`). |
 | The claim or response of another request: another method, path, query or body | Fails with `422` (`idempotency-key-mismatch`). |
 
 A repeat that waits checks every 100 milliseconds. It gets the response once there is one, and reaches the endpoint if the first request fails or ends with a response that isn't remembered. After <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.WaitTimeout> (a minute by default), it fails with `409` (`idempotency-key-in-progress`) and a `Retry-After` of one second.
@@ -203,13 +203,13 @@ A request whose header holds more than one key, an empty key, or a key of more t
 | --- | --- | --- |
 | <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.Lifetime> | 1 hour | How long a response is remembered, and a claim kept while the endpoint runs. |
 | <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.WaitTimeout> | 1 minute | How long a repeat waits for the first request while its endpoint runs. |
-| <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxAnswerSize> | 64 KiB | Largest response body that is remembered. |
+| <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxResponseSize> | 64 KiB | Largest response body that is remembered. |
 | <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.RequesterResolver> | `null` | Who a request is made for, instead of the session's user. |
 
 ```csharp
 builder.Services.AddIdempotencyKeys<SessionToken>(options => {
     options.Lifetime = TimeSpan.FromHours(6);
-    options.MaxAnswerSize = 256 * 1024;
+    options.MaxResponseSize = 256 * 1024;
 });
 ```
 
@@ -247,7 +247,7 @@ A request with a key costs:
 
 - one extra read of its body, which ASP.NET Core buffers in memory up to 30 KB and in a temporary file beyond that;
 - a SHA-256 hash of its method, path, query and body;
-- a copy of its response body in memory, up to <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxAnswerSize>, while the endpoint writes it;
+- a copy of its response body in memory, up to <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.MaxResponseSize>, while the endpoint writes it;
 - two store operations.
 
 A request without the header costs only a check of its method and headers.

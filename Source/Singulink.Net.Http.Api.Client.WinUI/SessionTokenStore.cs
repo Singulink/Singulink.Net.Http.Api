@@ -61,10 +61,12 @@ public sealed class SessionTokenStore
     /// </summary>
     /// <param name="name">The name that the token is stored under: the user name in the password vault on Android, which compares names ignoring case, the
     /// account of the keychain item on iOS, the key in the local settings on Uno Platform desktop, and the name of the file in Windows App SDK apps, with a
-    /// <c>.dat</c> extension. In Windows App SDK apps it must therefore be a valid file name. Default is <c>"SessionToken"</c>.</param>
+    /// <c>.dat</c> extension. In Windows App SDK apps it must therefore be a valid file name that doesn't start with a space and isn't a name that Windows
+    /// reserves for a device, such as <c>NUL</c>. Default is <c>"SessionToken"</c>.</param>
     /// <param name="errorHandler">A callback that receives the exceptions of reads and writes that failed. Default is <see langword="null"/>, which ignores
     /// them.</param>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, or in Windows App SDK apps, not a valid file name.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, or in Windows App SDK apps, not a valid file name, starts with a space or is a
+    /// name that Windows reserves for a device.</exception>
     public SessionTokenStore(string name = DefaultName, Action<Exception>? errorHandler = null)
 #if !__WASM__ && !WINDOWS
         : this(name, errorHandler, () => ApplicationData.Current.LocalSettings.Values, PlatformSessionTokenStorage.Create(name))

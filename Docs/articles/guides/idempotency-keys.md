@@ -39,7 +39,7 @@ app.UseRateLimiter();
 app.UseIdempotencyKeys();
 ```
 
-The app fails to start if <xref:Singulink.Net.Http.Api.Service.WebApplicationExtensions.UseIdempotencyKeys*> isn't called.
+An app that calls <xref:Singulink.Net.Http.Api.Service.ServiceCollectionExtensions.AddIdempotencyKeys*> but not <xref:Singulink.Net.Http.Api.Service.WebApplicationExtensions.UseIdempotencyKeys*> fails to start.
 
 The middleware answers repeats itself, without passing them on. Middleware placed before it sees every request; middleware placed after it sees only the requests that it passes on. So place CORS before it, or repeats get no CORS headers.
 
@@ -115,6 +115,8 @@ await keys.RunAsync(async () => {
     await client.Folders.UpdateAsync(folder);  // PUT /folders/7: key C, in every run.
 });
 ```
+
+Requests with the same method and URL that the operation sends at the same time can swap keys between runs. With the same body, they get each other's responses, which is harmless. With different bodies, a request fails with `422` (`idempotency-key-mismatch`), or reaches the endpoint again and can make its change twice. So send such requests one after another.
 
 A request that the operation sends a second time within one run gets a new key, since it is the next request with its method and URL. So put the retry loop outside `RunAsync`, with each attempt one call of it, as in the loop above. A `RunAsync` call inside a run of the same instance doesn't start a new run: it continues the current one, so the attempt's requests count as further requests of that run and get new keys:
 
@@ -276,7 +278,7 @@ A request without the header costs only a check of its method and headers.
 
 A request reaches the endpoint without protection when the service can't store its claim on the key, such as when the store can't be reached. The memory store of idempotency keys removes its oldest entries when it is full, so it refuses a claim only if the app sets it to refuse writes (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)).
 
-A request whose response can't be stored, such as a response larger than the whole memory store, releases its claim, so the endpoint runs again for its repeats. Both are logged as a warning, at most once a minute, and counted in the `httpapi.idempotency.unprotected` metric (see [Health Checks and Metrics](diagnostics.md#metrics)).
+A request whose response can't be stored, such as a response larger than the whole memory store, releases its claim, so the endpoint runs again for its repeats. A claim and a response that can't be stored are both logged as a warning, at most once a minute, and counted in the `httpapi.idempotency.unprotected` metric (see [Health Checks and Metrics](diagnostics.md#metrics)).
 
 ## Several Servers
 
@@ -294,7 +296,7 @@ The toolkit differs from the IETF draft [The Idempotency-Key HTTP Header Field](
 
 | The draft | The toolkit |
 | --- | --- |
-| A repeat that arrives while the first request is still running gets a `409` at once. | The repeat waits for the first request's response, and gets the `409` only if it waits longer than a minute (see [Repeats and Mismatches](#repeats-and-mismatches)). |
+| A repeat that arrives while the first request is still running gets a `409` at once. | The repeat waits for the first request's response, and gets the `409` only if it waits longer than <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.WaitTimeout> (a minute by default; see [Repeats and Mismatches](#repeats-and-mismatches)). |
 | The key is a structured field string, in double quotes. | A key without quotes is read as the same key. |
 | A key is unique on its own. | A key belongs to the requester who sent it: the same key from two requesters is two keys. |
 

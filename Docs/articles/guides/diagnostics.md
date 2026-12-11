@@ -57,7 +57,7 @@ Each check is tagged `httpapi` and with its feature, such as `uploads`, unless t
 | Hub sessions | Never | A recheck of the sessions in the last round failed, such as when the session store couldn't be reached |
 | Cloudflare | No ranges are loaded, so every request is refused | The downloaded ranges are older than <xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.StaleWarningAge> |
 
-A store that refuses writes because it is full is `Degraded` whatever the failure status: it protects itself, the writes it refuses fail and everything else works. A store that removes its oldest entries to make room works as it is meant to when it is full, so it stays `Healthy`, with the number of entries it removed and the time of the last removal in the check's data. Such a store stays nearly full once it has filled up, so its fill level isn't checked.
+A store that refuses writes because it is full is `Degraded` whatever the failure status: it protects itself, the writes it refuses fail and everything else works. A store that removes its oldest entries to make room works as it is meant to when it is full, so it stays `Healthy`, with the number of entries it removed and the time of the last removal in the check's data. It is `Degraded` only for a minute after it refuses an entry larger than the whole store. Such a store stays nearly full once it has filled up, so its fill level isn't checked.
 
 The uploads check is `Degraded` while the open uploads have taken up <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize>. That is when the service refuses new uploads with `503` (`upload-storage-full`) until uploads end. The limits of each user are not part of the rules.
 

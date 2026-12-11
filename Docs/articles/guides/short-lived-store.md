@@ -91,10 +91,12 @@ Everything that uses one store shares its size, so the app's values, the sign-in
 
 The size is an estimate: each entry counts 2 bytes per character of its key and value, plus about 120 bytes. When adding a value or starting a counter would go over it, the store first removes expired entries. If that does not make enough room, it does what <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreOptions.WhenFull> says:
 
-| Setting | What the store does |
-| --- | --- |
-| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.Refuse> | Refuses the write, as described below. The default, except for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
-| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.EvictOldest> | Removes the oldest-written entries (values and counters, whatever their lifetimes) until the store, with the new entry, is at most 90% full. A warning is logged, at most once a minute. A value or counter larger than the whole store is still refused. The default for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
+| Setting | What the store does | Default for |
+| --- | --- | --- |
+| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.Refuse> | Refuses the write, as described below. | The store of the app's own values, and the store of every key of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys> except `IdempotencyKeys` |
+| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.EvictOldest> | Removes the oldest-written values and counters, whatever their lifetimes, until the store, with the new entry, is at most 90% full. | The store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys> |
+
+A store that removes its oldest entries logs a warning when it does, at most once a minute, and still refuses a value or counter larger than the whole store.
 
 ```csharp
 // The store of the app's own values.

@@ -51,7 +51,7 @@ Each check is tagged `httpapi` and with its feature, such as `uploads`, unless t
 
 | Check | Fails (the failure status, `Unhealthy` by default) | `Degraded` |
 | --- | --- | --- |
-| Short-lived store | The store can't be read (<xref:Singulink.Net.Http.Api.Service.IShortLivedStore.GetUsageAsync*> throws) | It refused a write within the last minute because it was full, or it is more than 90% full. A store that removes its oldest entries to make room isn't judged by how full it is. |
+| Short-lived store | The store can't be read (<xref:Singulink.Net.Http.Api.Service.IShortLivedStore.GetUsageAsync*> throws) | It refused a write within the last minute because it was full, or it is more than 90% full. |
 | Chunked uploads | The upload store can't be read (<xref:Singulink.Net.Http.Api.Service.Uploads.IUploadStore.GetUsageAsync*> throws), or the total length of the open uploads can't be read from the short-lived store | The last cleanup failed; or the open uploads have taken up <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize>; or the store has less space available than the open uploads can still take up under <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize> (without that limit, less than the largest upload that the service accepts) |
 | Rate limits | Never | The short-lived store couldn't count a request of a limit within the last 5 minutes |
 | Hub sessions | Never | A recheck of the sessions in the last round failed, such as when the session store couldn't be reached |
@@ -161,10 +161,10 @@ What some instruments report:
 - Only memory stores that the toolkit creates have store instruments: a store of the app's own, such as one over Redis, is reported by its own exporters, and a <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStore> that the app creates with `new` isn't observed.
 - `httpapi.upload.open.count` and `open.size` are those of the last cleanup, every 5 minutes.
 - `httpapi.upload.store.available` is reported for the directory store only, and not for a few minutes after a read of it failed.
-- `httpapi.short_lived_store.evictions` counts the entries that a memory store removed before they expired to make room for new ones (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)).
+- `httpapi.short_lived_store.evictions` counts the entries that a memory store removed before they expired, to make room for new ones (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)).
 - `httpapi.idempotency.replays` counts repeats that got the first request's remembered response.
 - `httpapi.idempotency.waits` counts repeats that waited for the first request to finish.
-- `httpapi.idempotency.unprotected` counts requests with a key that reached the endpoint without protection, or whose response wasn't remembered, because the store or the requester resolver failed (see [Making Requests Safe to Repeat](idempotency-keys.md#when-the-store-fails)).
+- `httpapi.idempotency.unprotected` counts requests with a key that reached the endpoint without protection because the store failed or the requester resolver threw an exception other than an `ApiException`, and requests whose response couldn't be stored (see [Making Requests Safe to Repeat](idempotency-keys.md#when-the-store-fails)). Responses that aren't remembered by design, such as `5xx` responses, aren't counted.
 - The global limiter has no policy, so its measurements have no `httpapi.rate_limiting.policy` tag, as in ASP.NET Core's rate limiting metrics.
 
 ASP.NET Core's own meters report requests by route and status code, rate limiting's leases and queues, and SignalR's connections, which the toolkit doesn't repeat.

@@ -19,8 +19,8 @@ public sealed class IdempotencyKeyOptions
     /// Gets or sets how long the response of a request with an idempotency key is remembered. Must be greater than zero. Default is 1 hour.
     /// </summary>
     /// <remarks>
-    /// It is counted from when the response is remembered. The claim of a request whose endpoint is still running is kept as long, counted from its start.
-    /// After that, a request with the key reaches the endpoint as a new request.
+    /// It is counted from when the response is remembered. A claim, kept while the request's endpoint runs, also expires this long after the request started.
+    /// Once the response or claim has expired, a request with the key reaches the endpoint as a new request.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
     public TimeSpan Lifetime {
@@ -77,9 +77,9 @@ public sealed class IdempotencyKeyOptions
     /// with the request's context on every request with an idempotency key, before the endpoint runs, and can be called for several requests at the same time.
     /// </para>
     /// <para>
-    /// A request for which the function returns <see langword="null"/> or an empty string has no idempotency key protection, and reaches the endpoint as it
-    /// would without the key. If the function throws, the request reaches the endpoint that way too, and the exception is not sent to the client: an
-    /// <see cref="ApiException"/> is taken as an error that the endpoint meets again and reports, and any other exception is logged.
+    /// If the function returns <see langword="null"/> or an empty string, or throws, the request has no idempotency key protection and reaches the endpoint as
+    /// it would without the key. The exception is not sent to the client. An <see cref="ApiException"/> is not logged, because the endpoint is expected to hit
+    /// the same error and report it in its response; any other exception is logged.
     /// </para>
     /// <para>
     /// The session's user is the user ID of the session token type that idempotency keys are registered with, read with

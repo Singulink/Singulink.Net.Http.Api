@@ -22,7 +22,7 @@ public sealed class IdempotencyKeyTests
     private CancellationToken CancellationToken => TestContext.CancellationToken;
 
     [TestMethod]
-    public async Task Copy_AfterTheResponse_GetsTheResponse_WithoutRunningTheEndpoint()
+    public async Task Repeat_AfterTheResponse_GetsTheResponse_WithoutRunningTheEndpoint()
     {
         int runs = 0;
 
@@ -49,7 +49,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task Copy_WhileTheFirstRuns_WaitsForItsResponse()
+    public async Task Repeat_WhileTheFirstRuns_WaitsForItsResponse()
     {
         int runs = 0;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -79,7 +79,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task CopiesSentAtTheSameTime_RunTheEndpointOnce_AndAllGetItsResponse()
+    public async Task RepeatsSentAtTheSameTime_RunTheEndpointOnce_AndAllGetItsResponse()
     {
         int runs = 0;
 
@@ -106,7 +106,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task Copy_ThatWaitsWhileTheFirstFails_Runs()
+    public async Task Repeat_ThatWaitsWhileTheFirstFails_Runs()
     {
         int runs = 0;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -154,7 +154,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task Copy_ThatWaitsLongerThanTheWaitTimeout_FailsAsInProgress()
+    public async Task Repeat_ThatWaitsLongerThanTheWaitTimeout_FailsAsInProgress()
     {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -188,7 +188,7 @@ public sealed class IdempotencyKeyTests
     [DataRow(429)]
     [DataRow(500)]
     [DataRow(503)]
-    public async Task FirstThatFails_IsNotRemembered_SoACopyRuns(int status)
+    public async Task FirstThatFails_IsNotRemembered_SoARepeatRuns(int status)
     {
         int runs = 0;
 
@@ -285,7 +285,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task ResponseLargerThanTheLimit_IsGivenOnce_AndCopiesAreRefused()
+    public async Task ResponseLargerThanTheLimit_IsGivenOnce_AndRepeatsAreRefused()
     {
         int runs = 0;
 
@@ -442,7 +442,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task ClaimThatACopyTookOver_IsNotReleasedByTheRunThatLostIt()
+    public async Task ClaimThatARepeatTookOver_IsNotReleasedByTheRunThatLostIt()
     {
         int runs = 0;
         int reads = 0;
@@ -643,7 +643,7 @@ public sealed class IdempotencyKeyTests
     }
 
     [TestMethod]
-    public async Task FirstThatFailsAfterTheClientIsGone_IsNotRemembered_SoACopyRuns()
+    public async Task FirstThatFailsAfterTheClientIsGone_IsNotRemembered_SoARepeatRuns()
     {
         int runs = 0;
 

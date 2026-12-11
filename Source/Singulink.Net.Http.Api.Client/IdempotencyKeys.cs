@@ -23,8 +23,9 @@ namespace Singulink.Net.Http.Api.Client;
 /// The keys flow through the execution context, so they reach the requests that the operation sends from any client.
 /// </para>
 /// <para>
-/// Calling <see cref="RunAsync(Func{Task})"/> of the same instance inside a run continues that run. Calling it on another instance starts a run of that
-/// instance. If a run of another instance comes in between, a call of this instance inside it starts a run of its own.
+/// Calling <see cref="RunAsync(Func{Task})"/> on this instance inside one of its runs continues that run. Calling it on another instance starts a run of that
+/// instance. Calling it on this instance inside that run starts a new run of this instance rather than continuing the outer one: like a new attempt, its first
+/// <c>POST /notes</c> gets the key that the first <c>POST /notes</c> of this instance's earlier runs got, such as the outer run's.
 /// </para>
 /// <para>
 /// An instance is meant for one operation and the attempts to run it: it keeps the key of every request of its runs for as long as it lives. It can run

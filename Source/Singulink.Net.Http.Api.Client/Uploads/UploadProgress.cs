@@ -26,8 +26,7 @@ public readonly record struct UploadProgress
     /// bytes that the requests of the chunks being sent have written so far (see <see cref="UploadOptions.Progress"/>).</param>
     /// <param name="length">The length of the content in bytes.</param>
     /// <param name="isProcessing">A value indicating whether the service has received every chunk and the upload is being completed.</param>
-    /// <param name="isWaitingForResponse">A value indicating whether a request of the upload without file content has been sent and has no response
-    /// yet.</param>
+    /// <param name="isWaitingForResponse">A value indicating whether the upload is waiting for the response to a request that carries no file content.</param>
     public UploadProgress(long bytesUploaded, long length, bool isProcessing, bool isWaitingForResponse) : this(bytesUploaded, length, isProcessing)
     {
         IsWaitingForResponse = isWaitingForResponse;
@@ -50,7 +49,7 @@ public readonly record struct UploadProgress
     public bool IsProcessing { get; }
 
     /// <summary>
-    /// Gets a value indicating whether a request of the upload without file content has been sent and has no response yet.
+    /// Gets a value indicating whether the upload is waiting for the response to a request that carries no file content.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -62,8 +61,8 @@ public readonly record struct UploadProgress
     /// answered or the request fails for good. While a completion is retried, the status reads between its attempts also count as waiting.
     /// </para>
     /// <para>
-    /// The value is <see langword="false"/> while chunks or a direct upload are being sent, whose written bytes <see cref="BytesUploaded"/> counts instead,
-    /// including when a completion finds missing chunks and sends them again.
+    /// The value is <see langword="false"/> while chunks or a direct upload are being sent, including chunks that a completion sends again because they were
+    /// missing. Their bytes are counted in <see cref="BytesUploaded"/> instead.
     /// </para>
     /// </remarks>
     public bool IsWaitingForResponse { get; }

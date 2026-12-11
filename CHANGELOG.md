@@ -2,21 +2,21 @@
 
 ## Version 7.0
 
-Browser apps that call a service on another origin need the service's CORS policy to allow the `Idempotency-Key` request header, which clients now send on write requests by default. `UseAllowedOrigins()` already allows it. A service with a CORS policy of its own must add it, or the app's client must turn the keys off. See [Upgrading to 7.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-7.html).
+Write requests can now be made safe to repeat with idempotency keys: each write request carries a key, and a request that arrives again with the same key gets the first one's response without the endpoint running again. See [Making Requests Safe to Repeat](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/guides/idempotency-keys.html).
 
-Write requests can now be made safe to repeat with idempotency keys: a request that arrives again gets the first one's response, and the endpoint doesn't run again. See [Making Requests Safe to Repeat](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/guides/idempotency-keys.html).
+Clients now send an `Idempotency-Key` header on write requests by default. Browser apps that call a service on another origin need the service's CORS policy to allow it: `UseAllowedOrigins()` already does, and a service with a CORS policy of its own must add it, or the app's client must turn the keys off. See [Upgrading to 7.0](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/upgrading/upgrading-to-7.html).
 
-All packages now share one version number: the packages that were at 5.1.1 go straight to 7.0, the next major version after `Client.WinUI` 6.0. No public API was removed or changed. Mixed versions work over the wire: a 5.x service ignores the header that 7.0 clients send, and a 7.0 service handles the requests of 5.x clients, which send none, as before.
+All packages now share one version number: the packages that were at 5.1.1 go straight to 7.0, the next major version after `Client.WinUI` 6.0. No public API was removed or changed. Mixed versions work over the wire: a 5.x service ignores the header that 7.0 clients send, and a 7.0 service handles 5.x clients, which send no keys, as it did before.
 
 ### Breaking changes
 
 - Clients send an `Idempotency-Key` header on write requests by default (turn it off with `ApiClientBase.SendsIdempotencyKeys`)
-- In Windows App SDK apps, `SessionTokenStore` refuses a name with a leading space, which earlier versions accepted; on other platforms it now accepts any name that isn't empty
+- In Windows App SDK apps, `SessionTokenStore` refuses a name with a leading space, which earlier versions accepted
 
 ### Fixes
 
-- An iOS app could be signed out at its next launch after its session was refreshed while the device was locked, since the keychain refused to store the refreshed token
-- The iOS keychain item of the session token is now readable while the device is locked, once the device has been unlocked since it started, and still only on this device; existing items change at their next write
+- An iOS app could be signed out at its next launch after its session was refreshed while the device was locked, since the keychain refused to store the refreshed token; the token's keychain item is now available from the first unlock after the device starts (existing items change at their next write)
+- On platforms other than Windows App SDK, `SessionTokenStore` refused names that aren't valid file names on Windows, though it stores no file there
 
 ### New
 
@@ -25,9 +25,9 @@ All packages now share one version number: the packages that were at 5.1.1 go st
 - Error codes `idempotency-key-invalid`, `idempotency-key-mismatch`, `idempotency-key-in-progress` and `idempotency-key-response-too-large`; `ApiFailures.IsTransient` is `true` for `idempotency-key-in-progress`
 - `ShortLivedStoreKeys.IdempotencyKeys`, with a health check and `httpapi.idempotency.*` metrics
 - `MemoryShortLivedStoreOptions.WhenFull` to evict the oldest entries instead of refusing writes, with `ShortLivedStoreUsage.EvictedEntries`, `LastEvictionUtc` and the `httpapi.short_lived_store.evictions` metric
-- `UploadProgress.IsWaitingForResponse`, for when an upload waits on a request without file content (progress is also reported when only it changes)
+- `UploadProgress.IsWaitingForResponse`, `true` while an upload waits for the response to a request without file content; a change of it alone is reported too
 
-Requires `System.Text.Json` 10.0.16 or later, which fixes two security advisories.
+Requires `System.Text.Json` 10.0.16 or later, for two security fixes.
 
 ## Version 5.1.1
 

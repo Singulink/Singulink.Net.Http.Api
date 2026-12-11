@@ -205,7 +205,7 @@ Where the store keeps the token depends on the platform:
 
 Its reads and writes are best effort:
 
-- A failure, such as a keychain that can't be read or written before the device is first unlocked after it is turned on, goes to the error handler instead of failing the request that changed the token, and the session goes on in memory.
+- A failure, such as a keychain that can't be read or written before the first unlock after the device starts, goes to the error handler instead of failing the request that changed the token, and the session goes on in memory.
 - A stored token that can't be decrypted, such as one that a backup carried to another device, reads as `null`. On Android it stays stored until the next write.
 - A write that fails leaves the token that was stored before it. If the service had refreshed the session since the stored token was written, the stored token is out of date. Unless a later write succeeds, the app presents it at its next launch, and the service treats it as stolen and ends the session (see [Generations and Theft Detection](../concepts/session-token-model.md#generations-and-theft-detection)).
 - On iOS and Android, a token that an earlier version kept in the app's local settings under the store's name is moved into the keychain or the password vault, and removed from the settings.

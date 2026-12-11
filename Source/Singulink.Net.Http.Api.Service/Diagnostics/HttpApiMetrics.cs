@@ -72,7 +72,7 @@ internal sealed class HttpApiMetrics
             "httpapi.short_lived_store.evictions",
             () => ObserveStores(s => s.EvictedEntries),
             "{entry}",
-            "Entries that a memory short-lived store removed before they expired to make room for new ones.");
+            "Entries that a memory short-lived store removed before they expired, to make room for new ones.");
 
         meter.CreateObservableUpDownCounter(
             "httpapi.upload.running_handlers", () => ObserveUploads(u => u.RunningHandlers), "{upload}", "Upload handlers running in this process.");
@@ -121,7 +121,7 @@ internal sealed class HttpApiMetrics
         _idempotencyUnprotected = meter.CreateCounter<long>(
             "httpapi.idempotency.unprotected",
             "{request}",
-            "Requests with an idempotency key that went unprotected, or whose response was not remembered, because the store or requester resolver failed.");
+            "Requests with an idempotency key that went unprotected, or whose response could not be stored, because the store or requester resolver failed.");
     }
 
     /// <summary>

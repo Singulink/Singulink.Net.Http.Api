@@ -8,17 +8,27 @@ using Windows.Storage;
 namespace Singulink.Net.Http.Api.Client;
 
 /// <summary>
-/// Keeps the token of a persistent session between app launches, for the session token and the session token changed callback of an API client: on Android in
-/// the app's password vault, which encrypts it with an Android Keystore key; on iOS in a keychain item that only this device can read, available from the first
-/// unlock after the device starts; on Uno Platform desktop in the app's local settings, encrypted for the Windows user with DPAPI on Windows and unencrypted on
-/// Linux and macOS; and in Windows App SDK apps, packaged or not, in a file encrypted for the Windows user with DPAPI, by default in a folder named after the
-/// app's entry assembly in the user's local application data folder (see <see cref="FolderPath"/>). WebAssembly apps keep no token, since the browser holds the
-/// session cookie: <see cref="Read"/> returns <see langword="null"/> and <see cref="Write(string?)"/> does nothing.
+/// Keeps the token of a persistent session between app launches, for the session token and the session token changed callback of an API client.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Reading and writing are best effort: a token that can't be read or written, such as in a keychain before the device is first unlocked after it is
-/// turned on, is reported to the error handler instead of throwing, so that the session goes on in memory. A stored token that can't be decrypted, such as
+/// The token is kept:
+/// </para>
+/// <list type="table">
+/// <listheader><term>Platform</term><description>Storage</description></listheader>
+/// <item><term>Android</term><description>In the app's password vault, which encrypts it with an Android Keystore key.</description></item>
+/// <item><term>iOS</term><description>In a keychain item that only this device can read, available from the first unlock after the device
+/// starts.</description></item>
+/// <item><term>Uno Platform desktop</term><description>In the app's local settings, encrypted for the Windows user with DPAPI on Windows and unencrypted on
+/// Linux and macOS.</description></item>
+/// <item><term>Windows App SDK, packaged or not</term><description>In a file encrypted for the Windows user with DPAPI, by default in a folder named after the
+/// app's entry assembly in the user's local application data folder (see <see cref="FolderPath"/>).</description></item>
+/// <item><term>WebAssembly</term><description>Nowhere, since the browser holds the session cookie: <see cref="Read"/> returns <see langword="null"/> and
+/// <see cref="Write(string?)"/> does nothing.</description></item>
+/// </list>
+/// <para>
+/// Reading and writing are best effort: a token that can't be read or written, such as in a keychain before the first unlock after the device starts, is
+/// reported to the error handler instead of throwing, so that the session goes on in memory. A stored token that can't be decrypted, such as
 /// one that a backup carried to another device or Windows user, reads as <see langword="null"/>. It is removed then, except on Android, where it stays
 /// until the next write.
 /// </para>

@@ -2,7 +2,7 @@
 
 # Making Requests Safe to Repeat
 
-This guide covers idempotency keys. When a write request arrives a second time, the service gives it the first one's response instead of passing it to the endpoint again. The guide also covers how a client app retries an operation so that the service recognizes its requests.
+This guide covers idempotency keys, which make write requests safe to repeat, and how a client app retries an operation so that the service recognizes its requests as repeats.
 
 ### How it works
 
@@ -18,17 +18,11 @@ Idempotency-Key: "8e0f6f3c-6b55-4b0e-9a3e-2f7d0c1b9a47"
 {"text":"Call the plumber"}
 ```
 
-The endpoint runs for the first request with a key, and the service remembers its response for an hour, for the user who made it. A later request with the same user and key is a *repeat*: it gets the remembered response. A repeat that arrives while the first request is still running waits for its response.
+The endpoint runs for the first request with a key, and the service remembers its response for an hour, for the user who made it (the request's *requester*, see [Who a request is made for](#who-a-request-is-made-for)). A later request with the same requester and key is a *repeat*: it gets the remembered response. A repeat that arrives while the first request is still running waits for its response. Requests without the header reach the endpoint exactly as they would without idempotency keys.
 
 When the first request with a key starts, the service stores a *claim* on the key. When the request finishes, the service replaces the claim with its response, or removes the claim if the response is not one it remembers (see [What Is Remembered](#what-is-remembered)).
 
-The header is the one of the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/). The toolkit differs from it in three ways:
-
-| The draft | The toolkit |
-| --- | --- |
-| A repeat that arrives while the first request is still running gets a `409` at once. | The repeat waits for the first request's response, and gets the `409` only if it waits longer than a minute (see [Repeats and Mismatches](#repeats-and-mismatches)). |
-| The key is a structured field string, in double quotes. | A key without quotes is read as the same key. |
-| A key is unique on its own. | A key belongs to the user who sent it: the same key from two users is two keys. |
+The header is the one of the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/), with three differences (see [Differences From the Draft](#differences-from-the-draft)).
 
 ## Turning It On
 
@@ -55,21 +49,8 @@ Response compression (`UseResponseCompression()`) can come before or after the m
 
 | Order | What is remembered | What a repeat gets |
 | --- | --- | --- |
-| `UseResponseCompression()` before `UseIdempotencyKeys()` | The response as the endpoint wrote it | The response compressed for its own `Accept-Encoding`, as any response is |
-| `UseResponseCompression()` after `UseIdempotencyKeys()` | The compressed response | The first request's encoding, whatever encodings it accepts |
-
-Requests without the header reach the endpoint exactly as they would without idempotency keys.
-
-The toolkit's clients send keys by default. A client sends none once its <xref:Singulink.Net.Http.Api.Client.ApiClientBase.SendsIdempotencyKeys> is `false`, and its child clients send none either unless they override <xref:Singulink.Net.Http.Api.Client.ApiClientBase.SendsIdempotencyKeys>:
-
-```csharp
-public sealed class NotesApiClient : ApiClientBase
-{
-    protected override bool SendsIdempotencyKeys => false;
-
-    // ...
-}
-```
+| `UseResponseCompression()` before `UseIdempotencyKeys()` | The response as the endpoint wrote it | The response compressed for the repeat's own `Accept-Encoding`, as any response is |
+| `UseResponseCompression()` after `UseIdempotencyKeys()` | The compressed response | The body in the first request's encoding, even if the repeat's `Accept-Encoding` doesn't include it |
 
 A service whose browser clients are on another origin needs its CORS policy to allow the header (see [CORS](#cors)).
 
@@ -88,11 +69,24 @@ builder.Services.AddIdempotencyKeys<SessionToken>(options => {
 });
 ```
 
-A request for which the function returns `null` or an empty string has no protection. If the function throws, the request goes on to the endpoint without protection, and the exception is not sent to the client. An <xref:Singulink.Net.Http.Api.ApiException> is not logged either: it is taken as an error that the endpoint meets again and reports in its response, such as a session whose origin is blocked. Any other exception is logged as when the store fails (see [When the store fails](#when-the-store-fails)).
+If the function returns `null` or an empty string, or throws, the request reaches the endpoint without protection. The exception isn't sent to the client. An <xref:Singulink.Net.Http.Api.ApiException> isn't logged, because the endpoint is expected to hit the same error and report it in its response, such as a session whose origin is blocked. Any other exception is logged and counted as a store failure is (see [When the store fails](#when-the-store-fails)).
+
+#### Turning keys off in a client
+
+To stop a client from sending keys, override <xref:Singulink.Net.Http.Api.Client.ApiClientBase.SendsIdempotencyKeys> to return `false`. Child clients (clients created with this one as their parent, see [Child Clients](api-clients.md#child-clients)) use their parent's value unless they override it too:
+
+```csharp
+public sealed class NotesApiClient : ApiClientBase
+{
+    protected override bool SendsIdempotencyKeys => false;
+
+    // ...
+}
+```
 
 ## Running an Operation Again From the Client
 
-To retry an operation so that the service recognizes its requests, run each attempt through the same <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys> instance, such as behind a **Retry** button. A *run* is one call of <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys.RunAsync*>:
+To retry an operation so that the service recognizes its requests as repeats, run each attempt, such as each press of a **Retry** button, through the same <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys> instance. Each call of <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys.RunAsync*> is a *run*:
 
 ```csharp
 var keys = new IdempotencyKeys();
@@ -112,7 +106,7 @@ while (true)
 
 Calling the same client method again outside `RunAsync` sends a new key, so the request reaches the endpoint again. A client whose <xref:Singulink.Net.Http.Api.Client.ApiClientBase.SendsIdempotencyKeys> is `false` sends no keys inside `RunAsync` either.
 
-In each run, the first write request with a method and URL gets the key that the first such request of the earlier runs got, the second the second's, and so on:
+Write requests are matched across runs by method, URL and order. In every run, the first `POST /notes` gets the same key, the second `POST /notes` another key of its own, and so on:
 
 ```csharp
 await keys.RunAsync(async () => {
@@ -122,9 +116,7 @@ await keys.RunAsync(async () => {
 });
 ```
 
-A request that the operation sends a second time within one run gets a new key, since it is the next request with its method and URL. A request that has the header already keeps it, and the requests of uploads have none: they are safe to repeat by the upload's ID.
-
-Put the retry loop outside `RunAsync`, with each attempt one call of it, as in the loop above. A `RunAsync` call inside a run of the same instance doesn't start a new run: it continues the current one, so the attempt's requests count as further requests of that run and get new keys:
+A request that the operation sends a second time within one run gets a new key, since it is the next request with its method and URL. So put the retry loop outside `RunAsync`, with each attempt one call of it, as in the loop above. A `RunAsync` call inside a run of the same instance doesn't start a new run: it continues the current one, so the attempt's requests count as further requests of that run and get new keys:
 
 ```csharp
 // Wrong: each attempt continues the outer run, so its requests get new keys.
@@ -143,7 +135,9 @@ await keys.RunAsync(async () => {
 });
 ```
 
-An operation run through another <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys> instance uses that instance's keys. If a run of another instance comes in between, a `RunAsync` call of the first instance inside it starts a run of its own, as a new attempt does.
+A `RunAsync` call of another <xref:Singulink.Net.Http.Api.Client.IdempotencyKeys> instance inside a run starts a run of that instance, whose requests get that instance's keys.
+
+Two kinds of request don't get a key from the run: a request that already has an `Idempotency-Key` header keeps its own, and the requests of uploads get none, since they are safe to repeat by the upload's ID.
 
 <xref:Singulink.Net.Http.Api.Client.ApiFailures.IsTransient*> is `true` for a `409` with `idempotency-key-in-progress`: the first request was still running, and running the operation again gets its response once it has one.
 
@@ -159,19 +153,46 @@ Responses that depend only on the request are remembered. Responses that depend 
 | `5xx`, and an exception that the app's exception handling leaves unhandled | No: the endpoint runs again for the repeat. |
 | The response of a sign-in or a sign-out (see [Session-Change Header](../concepts/client-sessions.md#session-change-header)) | No: the endpoint runs again for the repeat. |
 
-A repeat that gets the remembered response gets its status, its body, and its `Content-Type`, `Content-Encoding` (the encoding of the body as remembered), `Content-Language`, `Content-Disposition`, `Location`, `ETag` and `Last-Modified` headers. It gets no `Set-Cookie` of the first request: its own session is handled as any request's.
-
-The first request's response is not remembered either when:
+A response is also not remembered when:
 
 - the client disconnects before the endpoint finishes, and the endpoint then fails;
 - the response is shorter than its `Content-Length`.
 
 The endpoint then runs again for the repeat.
 
-> [!WARNING]
-> Don't pass `HttpContext.RequestAborted` to work that the endpoint does after it has made its change. If the connection drops, that work is cancelled and the request fails. Its response isn't remembered, so the endpoint runs again for the repeat and makes the change twice.
+A repeat that gets the remembered response gets its status, its body, and these headers:
 
-Returning early when the endpoint sees the cancellation is a second trap, not a fix. A response that the endpoint returns, rather than an exception that it throws, is remembered as any other is (see the table above), and the repeat gets that early response instead of reaching the endpoint: a change that wasn't made yet is never made. Before its change, an endpoint lets the cancellation throw, such as with `ThrowIfCancellationRequested()`, so that the request fails and the endpoint runs again for the repeat. After its change, it finishes its work and its response without the request's cancellation token.
+- `Content-Type`
+- `Content-Encoding`: the encoding of the body as remembered
+- `Content-Language`
+- `Content-Disposition`
+- `Location`
+- `ETag`
+- `Last-Modified`
+
+It gets no `Set-Cookie` of the first request: its own session is handled as any request's.
+
+#### Endpoints and cancellation
+
+If the connection drops, the request's cancellation token (`HttpContext.RequestAborted`) is cancelled. What the endpoint does then decides what the repeat gets:
+
+```csharp
+app.MapPost("/notes", async (Note note, AppDbContext db, CancellationToken cancellationToken) => {
+    // Before the change: let the cancellation throw. The request fails, its response
+    // isn't remembered, and the endpoint runs again for the repeat.
+    await CheckQuotaAsync(db, cancellationToken);
+
+    // From the change on: don't pass the token. The endpoint finishes its work and its
+    // response even if the client is gone, so the response is remembered for the repeat.
+    db.Notes.Add(note);
+    await db.SaveChangesAsync(CancellationToken.None);
+
+    return Results.Created($"/notes/{note.Id}", note.Id);
+});
+```
+
+> [!WARNING]
+> Don't return a response early when the endpoint sees the cancellation. That response is remembered, and the repeat gets it instead of reaching the endpoint, so a change that wasn't made yet is never made.
 
 #### Responses larger than the limit
 
@@ -233,15 +254,14 @@ app.MapPost("/notes/search", SearchNotes).DisableIdempotencyKeys();
 app.MapPost("/notes/preview", [DisableIdempotencyKeys] (NoteDraft draft) => Preview(draft));
 ```
 
-Endpoints that return a stream of records are left out already. An endpoint that writes a stream of its own must be left out with <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyEndpointConventionBuilderExtensions.DisableIdempotencyKeys*>.
-
-An endpoint that is left out runs every time its request is sent.
+> [!IMPORTANT]
+> An endpoint that streams its response by writing to the response body itself, such as one that sends events for as long as the client listens, must be left out. With a key, its writes don't fail once the client is gone, and a repeat can get only the part of the stream that was written, or a `409` if that part was larger than the limit.
 
 Leaving out an endpoint that takes large bodies or gives large responses saves the cost of a request with a key (see [Store and Costs](#store-and-costs)).
 
 ## Store and Costs
 
-Claims and responses are kept in the short-lived store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. With the default memory store, that key has a memory store of its own of 64 MiB which removes its oldest entries when it is full, rather than refusing new ones (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)). A remembered response takes about 3 bytes of it for each byte of its body.
+Claims and responses are kept in the short-lived store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. With the default memory store, that key has its own memory store of 64 MiB. When it is full, it removes its oldest entries rather than refusing new ones (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)). A repeat whose response was removed reaches the endpoint again, as it does once the response has expired. A remembered response takes about 3 bytes of the store for each byte of its body.
 
 A request with a key costs:
 
@@ -254,17 +274,29 @@ A request without the header costs only a check of its method and headers.
 
 #### When the store fails
 
-A request reaches the endpoint without protection when the store can't claim its key, such as a store that can't be reached or a memory store that refuses writes when it is full. A request whose response can't be stored releases its claim, so the endpoint runs again for its repeats. Both are logged as a warning, at most once a minute, and counted in the `httpapi.idempotency.unprotected` metric (see [Health Checks and Metrics](diagnostics.md#metrics)).
+A request reaches the endpoint without protection when the service can't store its claim on the key, such as when the store can't be reached. The memory store of idempotency keys removes its oldest entries when it is full, so it refuses a claim only if the app sets it to refuse writes (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)).
+
+A request whose response can't be stored, such as a response larger than the whole memory store, releases its claim, so the endpoint runs again for its repeats. Both are logged as a warning, at most once a minute, and counted in the `httpapi.idempotency.unprotected` metric (see [Health Checks and Metrics](diagnostics.md#metrics)).
 
 ## Several Servers
 
-With a short-lived store that the servers share (see [Running Multiple Servers](multiple-servers.md#short-lived-store)), a repeat gets the first request's response whichever server it reaches. With the default memory store, each server remembers its own responses, so the endpoint runs again for a repeat that reaches another server than the first request.
+With a short-lived store that the servers share (see [Running Multiple Servers](multiple-servers.md#short-lived-store)), a repeat gets the first request's response whichever server it reaches. With the default memory store, each server remembers its own responses, so the endpoint runs again for a repeat that reaches a different server from the first request.
 
-A server that stops while a request's endpoint runs on it leaves the claim in a shared store until its lifetime ends. Until then, the repeats fail with `409` (`idempotency-key-in-progress`) after their wait.
+A server that stops while a request's endpoint runs on it leaves the claim in a shared store until the claim expires (see <xref:Singulink.Net.Http.Api.Service.IdempotencyKeyOptions.Lifetime>). Until then, the repeats fail with `409` (`idempotency-key-in-progress`) after their wait.
 
 ## CORS
 
 Browsers send a custom header such as `Idempotency-Key` to another origin only if the CORS preflight allows it. <xref:Singulink.Net.Http.Api.Service.WebApplicationExtensions.UseAllowedOrigins*> allows every request header. An app with a CORS policy of its own must add `Idempotency-Key` to the policy's allowed headers. Otherwise browsers block the write requests that pages on other origins send to it.
+
+## Differences From the Draft
+
+The toolkit differs from the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/) in three ways:
+
+| The draft | The toolkit |
+| --- | --- |
+| A repeat that arrives while the first request is still running gets a `409` at once. | The repeat waits for the first request's response, and gets the `409` only if it waits longer than a minute (see [Repeats and Mismatches](#repeats-and-mismatches)). |
+| The key is a structured field string, in double quotes. | A key without quotes is read as the same key. |
+| A key is unique on its own. | A key belongs to the requester who sent it: the same key from two requesters is two keys. |
 
 ## Further Reading
 

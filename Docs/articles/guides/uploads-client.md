@@ -139,7 +139,7 @@ A direct upload counts the bytes of its request as those of a chunk, and reports
 
 #### How progress is reported
 
-A report is made when any of these properties changes, so a report can differ from the one before it only in <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse>.
+A report is made whenever a property of <xref:Singulink.Net.Http.Api.Client.UploadProgress> changes, so two reports in a row can differ only in <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse>.
 
 The upload reports from the threads that send its requests and read their responses, one report at a time. A report that takes long holds up only the thread that makes it. If the progress changes meanwhile, the latest progress is reported next. A <xref:System.Progress`1> reports on the synchronization context of the thread that created it.
 

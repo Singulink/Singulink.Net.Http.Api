@@ -22,8 +22,8 @@ internal static class PlatformSessionTokenStorage
 }
 
 /// <summary>
-/// Keeps the token of a <see cref="SessionTokenStore"/> in an iOS keychain item that only this device can read, while it is unlocked
-/// (see <see cref="SessionTokenStoreNative"/>).
+/// Keeps the token of a <see cref="SessionTokenStore"/> in an iOS keychain item that only this device can read, once it has been unlocked since it was
+/// turned on (see <see cref="SessionTokenStoreNative"/>).
 /// </summary>
 internal sealed class KeychainSessionTokenStorage(string name) : ISessionTokenStorage
 {

@@ -427,8 +427,13 @@ public sealed partial class UploadEndToEndTests
         reports.Select(p => p.BytesUploaded).ShouldBeInOrder(SortDirection.Ascending);
         reports.ShouldContain(p => p.BytesUploaded > 0 && p.BytesUploaded < ChunkSize);
         reports.ShouldContain(p => p.BytesUploaded == ChunkSize && !p.IsProcessing);
-        reports[^2].ShouldBe(new UploadProgress(file.Length, file.Length, false));
-        reports[^1].ShouldBe(new UploadProgress(file.Length, file.Length, true));
+        reports[0].ShouldBe(new UploadProgress(0, file.Length, false, true));
+
+        // The completion waits for its response.
+        reports.TakeLast(4).ShouldBe([
+            new(file.Length, file.Length, false), new(file.Length, file.Length, true), new(file.Length, file.Length, true, true),
+            new(file.Length, file.Length, true),
+        ]);
     }
 
     [TestMethod]

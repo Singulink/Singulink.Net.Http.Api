@@ -32,7 +32,8 @@ public static class HttpApiHealthChecksBuilderExtensions
     /// <see cref="ShortLivedStoreKeys.SignIn"/> with sign-in codes, device links or passkeys, chunked uploads (<see cref="AddChunkedUploadsCheck"/>) and the
     /// store of <see cref="ShortLivedStoreKeys.Uploads"/>, hub connections with a session with session handling (<see cref="AddHubSessionsCheck"/>), the
     /// per-client rate limits with ASP.NET Core's rate limiting (<see cref="AddClientRateLimitsCheck"/>) and the store of
-    /// <see cref="ShortLivedStoreKeys.RateLimiting"/> if a short-lived store is registered, and Cloudflare forwarding.
+    /// <see cref="ShortLivedStoreKeys.RateLimiting"/> if a short-lived store is registered, the store of <see cref="ShortLivedStoreKeys.IdempotencyKeys"/>
+    /// with idempotency keys, and Cloudflare forwarding.
     /// </summary>
     /// <param name="builder">The health checks builder.</param>
     /// <remarks>
@@ -74,7 +75,8 @@ public static class HttpApiHealthChecksBuilderExtensions
     /// </summary>
     /// <remarks>
     /// It reports the failure status if the store can't be read, <see cref="HealthStatus.Degraded"/> if it refused a write because it was full within the
-    /// last minute, whatever the failure status, or is more than 90% full, and <see cref="HealthStatus.Healthy"/> otherwise. Its values are under the keys
+    /// last minute, whatever the failure status, or is more than 90% full, and <see cref="HealthStatus.Healthy"/> otherwise. A store that removes entries to
+    /// make room (see <see cref="ShortLivedStoreUsage.EvictedEntries"/>) isn't judged by how full it is, nor by its removals. Its values are under the keys
     /// of <see cref="HttpApiHealthCheckData.ShortLivedStore"/>.
     /// </remarks>
     /// <param name="builder">The health checks builder.</param>

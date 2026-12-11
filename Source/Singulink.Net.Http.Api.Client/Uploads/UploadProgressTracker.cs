@@ -1,10 +1,11 @@
 namespace Singulink.Net.Http.Api.Client;
 
 /// <summary>
-/// Tracks the progress of an upload and reports it: the bytes of the acknowledged chunks, and the bytes that the requests of the chunks being sent have
-/// written so far. Reports are made one at a time, outside of the tracker's lock, and only when the progress changes: the thread that changes the progress
-/// while no report is being made reports it, and goes on reporting the latest progress while other threads change it. A report that throws ends the
-/// reports and fails the upload with its exception (see <see cref="ReportFailure"/>).
+/// Tracks the progress of an upload and reports it: the bytes of the acknowledged chunks, the bytes that the requests of the chunks being sent have
+/// written so far, and whether a request without file content waits for its response. Reports are made one at a time, outside of the tracker's lock,
+/// and only when the progress changes: the thread that changes the progress while no report is being made reports it, and goes on reporting the latest
+/// progress while other threads change it. A report that throws ends the reports and fails the upload with its exception (see
+/// <see cref="ReportFailure"/>).
 /// </summary>
 internal sealed class UploadProgressTracker
 {
@@ -21,6 +22,7 @@ internal sealed class UploadProgressTracker
     private long _acknowledged;
     private long _written;
     private bool _isProcessing;
+    private int _waitingRequests;
     private bool _isReporting;
     private UploadProgress? _lastReported;
     private Exception? _reportFailure;
@@ -51,6 +53,25 @@ internal sealed class UploadProgressTracker
     /// Starts counting the bytes of a request of a chunk.
     /// </summary>
     public SendAttempt StartAttempt() => new(this);
+
+    /// <summary>
+    /// Reports that a request without file content was sent and waits for its response, until <see cref="ResponseWait.End"/> is called.
+    /// </summary>
+    public ResponseWait StartWait()
+    {
+        bool report;
+
+        lock (_lock)
+        {
+            _waitingRequests++;
+            report = StartReportingLocked();
+        }
+
+        if (report)
+            Report();
+
+        return new ResponseWait(this);
+    }
 
     /// <summary>
     /// Sets the bytes of the acknowledged chunks, such as after the service reported chunks missing, and reports that the upload is sending chunks.
@@ -112,7 +133,7 @@ internal sealed class UploadProgressTracker
 
             lock (_lock)
             {
-                progress = new UploadProgress(_acknowledged + _written, _length, _isProcessing);
+                progress = new UploadProgress(_acknowledged + _written, _length, _isProcessing, _waitingRequests > 0);
 
                 if (progress == _lastReported)
                 {
@@ -138,6 +159,35 @@ internal sealed class UploadProgressTracker
                 _reportFailed.Cancel();
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    /// A request without file content that waits for its response.
+    /// </summary>
+    internal sealed class ResponseWait(UploadProgressTracker tracker)
+    {
+        private bool _ended;
+
+        /// <summary>
+        /// Reports that the request got its response or failed. Calls after the first do nothing.
+        /// </summary>
+        public void End()
+        {
+            bool report;
+
+            lock (tracker._lock)
+            {
+                if (_ended)
+                    return;
+
+                _ended = true;
+                tracker._waitingRequests--;
+                report = tracker.StartReportingLocked();
+            }
+
+            if (report)
+                tracker.Report();
         }
     }
 

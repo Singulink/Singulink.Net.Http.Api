@@ -12,7 +12,9 @@ namespace Singulink.Net.Http.Api.Service;
 [PrefixTestClass]
 public sealed class ShortLivedStoreKeysTests
 {
-    private static readonly string[] Keys = [ShortLivedStoreKeys.SignIn, ShortLivedStoreKeys.RateLimiting, ShortLivedStoreKeys.Uploads];
+    private static readonly string[] Keys = [
+        ShortLivedStoreKeys.SignIn, ShortLivedStoreKeys.RateLimiting, ShortLivedStoreKeys.Uploads, ShortLivedStoreKeys.IdempotencyKeys,
+    ];
 
     [TestMethod]
     public void EveryKey_GetsAMemoryStoreOfItsOwn_WhileTheAppsStoreIsTheDefault()
@@ -47,6 +49,10 @@ public sealed class ShortLivedStoreKeysTests
         MemoryShortLivedStoreOptions.DefaultKeyedMaxSize.ShouldBe(64L * 1024 * 1024);
         options.CurrentValue.MaxSize.ShouldBe(256L * 1024 * 1024);
         options.Get("app:key").MaxSize.ShouldBe(256L * 1024 * 1024);
+
+        // Only the remembered answers make room when full: an evicted sign-in code or rate limit count would be wrong.
+        Keys.Where(k => options.Get(k).WhenFull is MemoryShortLivedStoreFullMode.EvictOldest).ShouldBe([ShortLivedStoreKeys.IdempotencyKeys]);
+        options.CurrentValue.WhenFull.ShouldBe(MemoryShortLivedStoreFullMode.Refuse);
     }
 
     [TestMethod]

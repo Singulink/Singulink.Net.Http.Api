@@ -109,7 +109,7 @@ public sealed class SharedContractTests
                 .Select(f => (string)f.GetRawConstantValue()!),
         ];
 
-        codes.Length.ShouldBe(17);
+        codes.Length.ShouldBe(21);
         codes.ShouldBeUnique();
 
         foreach (string code in codes)

@@ -61,6 +61,10 @@ protected override string UserAgent { get; } = CreateUserAgent("MyApp", "2.1.0")
 
 A request can have a timeout of its own (see [Creating a request first](#creating-a-request-first)).
 
+#### Idempotency keys
+
+<xref:Singulink.Net.Http.Api.Client.ApiClientBase.SendsIdempotencyKeys>, `true` by default, makes the client send an `Idempotency-Key` header on its write requests, so that a service with idempotency keys answers a request that arrives again with the first one's answer (see [Making Requests Safe to Repeat](idempotency-keys.md)).
+
 ## Request Methods
 
 The request helpers send a request with one call. <xref:Singulink.Net.Http.Api.Client.ApiClientBase.GetAsync*>, <xref:Singulink.Net.Http.Api.Client.ApiClientBase.PostAsync*>, <xref:Singulink.Net.Http.Api.Client.ApiClientBase.PutAsync*>, <xref:Singulink.Net.Http.Api.Client.ApiClientBase.PatchAsync*> and <xref:Singulink.Net.Http.Api.Client.ApiClientBase.DeleteAsync*> take a path relative to the base address, content for the methods that send it, query string parameters and a cancellation token. Each has a form that returns the response as a type argument, and one that returns nothing:
@@ -187,24 +191,26 @@ var client = new MyApiClient(tokens.Read(), tokens.Write);
 
 #### Session token store
 
-In WinUI 3 and Uno Platform apps, <xref:Singulink.Net.Http.Api.Client.SessionTokenStore> in `Singulink.Net.Http.Api.Client.WinUI` keeps the token. Install the version of that package that goes with your Uno Platform version: 6.x for Uno Platform 7, 5.x for Uno Platform 6.5+ (see [Which Packages You Need](../start/what-it-does.md#which-packages-you-need)).
+In WinUI 3 and Uno Platform apps, <xref:Singulink.Net.Http.Api.Client.SessionTokenStore> in `Singulink.Net.Http.Api.Client.WinUI` keeps the token. That package supports Uno Platform 7 (see [Which Packages You Need](../start/what-it-does.md#which-packages-you-need)).
 
 Where the store keeps the token depends on the platform:
 
 | Platform | Where the token is kept |
 | --- | --- |
 | Android | In the app's password vault. Before Android 6.0 the password vault can't be used, so no token is stored. |
-| iOS | In a keychain item that only the device can read. |
+| iOS | In a keychain item that only the device can read, once it has been unlocked since it was turned on. |
 | Uno Platform desktop | In the app's local settings, encrypted with DPAPI on Windows. |
 | Windows App SDK | In a file encrypted with DPAPI, by default in a folder named after the app's entry assembly in the user's local application data folder (see <xref:Singulink.Net.Http.Api.Client.SessionTokenStore.FolderPath>). |
 | WebAssembly | Nowhere: the browser holds the session cookie. |
 
 Its reads and writes are best effort:
 
-- A failure, such as a keychain that can't be read or written while the device is locked, goes to the error handler instead of failing the request that changed the token, and the session goes on in memory.
+- A failure, such as a keychain that can't be read or written before the device is first unlocked after it is turned on, goes to the error handler instead of failing the request that changed the token, and the session goes on in memory.
 - A stored token that can't be decrypted, such as one that a backup carried to another device, reads as `null`. On Android it stays stored until the next write.
-- A write that fails keeps the token that was stored before.
+- A write that fails leaves the token that was stored before it. If the service refreshed the session in the meantime, the stored token is of an older generation, so when the app presents it at its next launch, the service ends the session as one whose cookie was stolen, unless a later write succeeded first (see [Generations and Theft Detection](../concepts/session-token-model.md#generations-and-theft-detection)).
 - On iOS and Android, a token that an earlier version kept in the app's local settings under the store's name is moved into the keychain or the password vault, and removed from the settings.
+
+On iOS, the token can be read while the device is locked, as long as the device has been unlocked since it was turned on, where before version 7.0 of `Singulink.Net.Http.Api.Client.Native` it was protected whenever the device was locked; both keep it off backups and other devices.
 
 #### Session token callback
 

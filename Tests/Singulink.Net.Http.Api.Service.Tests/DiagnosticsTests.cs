@@ -117,6 +117,23 @@ public sealed class DiagnosticsTests
     }
 
     [TestMethod]
+    public async Task StoreCheck_OfAnEvictingStore_IsHealthyWhileItIsNearlyFullAndEvicts_WithItsEvictionsInItsData()
+    {
+        var clock = new TestClock();
+        var options = new MemoryShortLivedStoreOptions { MaxSize = 1000, WhenFull = MemoryShortLivedStoreFullMode.EvictOldest };
+        var store = new MemoryShortLivedStore(clock, Options.Create(options), NullLogger());
+
+        await store.TryAddAsync("test:a", new string('a', 400 - "test:a".Length), TimeSpan.FromMinutes(5));
+        (await CheckStoreAsync(store, clock)).Status.ShouldBe(HealthStatus.Healthy);
+
+        await store.TryAddAsync("test:b", "b", TimeSpan.FromMinutes(5));
+        var evicting = await CheckStoreAsync(store, clock);
+        evicting.Status.ShouldBe(HealthStatus.Healthy);
+        evicting.Data[HttpApiHealthCheckData.ShortLivedStore.EvictedEntries].ShouldBe(1L);
+        evicting.Data[HttpApiHealthCheckData.ShortLivedStore.LastEviction].ShouldBe(clock.GetUtcNow());
+    }
+
+    [TestMethod]
     public async Task StoreCheck_OfAStoreThatCantTellItsSize_IsHealthy_WithoutSayingItHasRoom()
     {
         var result = await CheckStoreAsync(new SharedShortLivedStore(TimeProvider.System), TimeProvider.System);

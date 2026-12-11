@@ -48,6 +48,11 @@ public sealed class TestApiClient : ApiClientBase
     public TimeSpan? Timeout { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the client sends idempotency keys. Uses the base class's value when <see langword="null"/>.
+    /// </summary>
+    public bool? SendsKeys { get; set; }
+
+    /// <summary>
     /// Gets the number of times <see cref="OnSessionEnded"/> was called on this client.
     /// </summary>
     public int SessionEndedCount { get; private set; }
@@ -127,6 +132,8 @@ public sealed class TestApiClient : ApiClientBase
     protected override TimeSpan RequestTimeout => Timeout ?? base.RequestTimeout;
 
     protected override string SessionCookieName => CookieName ?? base.SessionCookieName;
+
+    protected override bool SendsIdempotencyKeys => SendsKeys ?? base.SendsIdempotencyKeys;
 
     protected override string UserIdPreconditionQueryName => PreconditionName ?? base.UserIdPreconditionQueryName;
 

@@ -14,13 +14,16 @@ namespace Singulink.Net.Http.Api.Service;
 /// in progress, resets rate limit counts, and empties the counts of open chunked uploads until the first cleanup of uploads after the start.
 /// </para>
 /// <para>
-/// When the store is full, adding a value or a counter throws a <see cref="ServiceUnavailableApiException"/> (see
-/// <see cref="MemoryShortLivedStoreOptions.MaxSize"/>).
+/// When the store is full, adding a value or a counter throws a <see cref="ServiceUnavailableApiException"/>, or removes the oldest entries, as
+/// <see cref="MemoryShortLivedStoreOptions.WhenFull"/> says (see <see cref="MemoryShortLivedStoreOptions.MaxSize"/>).
 /// </para>
 /// </remarks>
 public sealed partial class MemoryShortLivedStore : IShortLivedStore
 {
     private const string FullMessage = "The service is too busy to handle this request. Please try again in a minute.";
+
+    // A store that evicts makes room down to this share of its size, so that it evicts once for every tenth of its size that is written, not on every write.
+    private const double EvictionRatio = 0.9;
 
     private static readonly TimeSpan SweepInterval = TimeSpan.FromMinutes(1);
 
@@ -33,11 +36,16 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly TimeProvider _timeProvider;
     private readonly long _maxSize;
+    private readonly bool _evictsOldest;
     private readonly ILogger _logger;
+    private readonly Lock _evictionLock = new();
 
     private long _size;
+    private long _sequence;
     private long _refusedWrites;
     private long _lastRefusedTicks;
+    private long _evictedEntries;
+    private long _lastEvictionTicks;
     private long _nextSweepTicks;
     private long _nextFullSweepTicks;
     private long _nextFullWarningTicks;
@@ -62,6 +70,7 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
         _timeProvider = timeProvider;
         options.Value.Freeze();
         _maxSize = options.Value.MaxSize;
+        _evictsOldest = options.Value.WhenFull is MemoryShortLivedStoreFullMode.EvictOldest;
         _logger = logger;
     }
 
@@ -73,7 +82,7 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
     /// <summary>
     /// Gets the number of entries, including expired entries that have not been swept out yet (every minute while values are written, and at once when
     /// the store is full), their estimated size, the store's <see cref="MemoryShortLivedStoreOptions.MaxSize"/>, and the writes the store refused because
-    /// it was full.
+    /// it was full, or the entries it removed to make room if it removes its oldest entries (see <see cref="MemoryShortLivedStoreOptions.WhenFull"/>).
     /// </summary>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
     public ValueTask<ShortLivedStoreUsage> GetUsageAsync(CancellationToken cancellationToken = default) => new(GetUsage());
@@ -120,9 +129,13 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
 
     internal long RefusedWrites => Interlocked.Read(ref _refusedWrites);
 
+    // Null for a store that refuses writes when it is full.
+    internal long? EvictedEntries => _evictsOldest ? Interlocked.Read(ref _evictedEntries) : null;
+
     internal ShortLivedStoreUsage GetUsage()
     {
         long lastRefusedTicks = Interlocked.Read(ref _lastRefusedTicks);
+        long lastEvictionTicks = Interlocked.Read(ref _lastEvictionTicks);
 
         return new ShortLivedStoreUsage {
             EntryCount = EntryCount,
@@ -130,13 +143,15 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
             MaxBytes = MaxBytes,
             RefusedWrites = RefusedWrites,
             LastRefusedWriteUtc = lastRefusedTicks is 0 ? null : new DateTimeOffset(lastRefusedTicks, TimeSpan.Zero),
+            EvictedEntries = EvictedEntries,
+            LastEvictionUtc = lastEvictionTicks is 0 ? null : new DateTimeOffset(lastEvictionTicks, TimeSpan.Zero),
         };
     }
 
     internal bool TryAdd(string key, string value, TimeSpan lifetime)
     {
         var now = _timeProvider.GetUtcNow();
-        var entry = Entry.ForValue(key, value, GetExpiry(now, lifetime));
+        var entry = Entry.ForValue(key, value, GetExpiry(now, lifetime), NextSequence());
         SweepIfDue(ref _nextSweepTicks, SweepInterval, now);
 
         while (true)
@@ -170,7 +185,7 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
     internal void Set(string key, string value, TimeSpan lifetime)
     {
         var now = _timeProvider.GetUtcNow();
-        var entry = Entry.ForValue(key, value, GetExpiry(now, lifetime));
+        var entry = Entry.ForValue(key, value, GetExpiry(now, lifetime), NextSequence());
         SweepIfDue(ref _nextSweepTicks, SweepInterval, now);
 
         while (true)
@@ -228,7 +243,7 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
         {
             if (!_entries.TryGetValue(key, out var existing))
             {
-                var created = Entry.ForCounter(key, amount, expiresUtc);
+                var created = Entry.ForCounter(key, amount, expiresUtc, NextSequence());
                 EnsureRoom(created.Size, now);
 
                 if (_entries.TryAdd(key, created))
@@ -241,7 +256,7 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
             }
 
             long count = existing.IsExpired(now) ? amount : checked(existing.GetCount() + amount);
-            var updated = Entry.ForCounter(key, count, expiresUtc);
+            var updated = Entry.ForCounter(key, count, expiresUtc, NextSequence());
             EnsureRoom(updated.Size - existing.Size, now);
 
             if (_entries.TryUpdate(key, updated, existing))
@@ -260,13 +275,23 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
 
     private void AddSize(long size) => Interlocked.Add(ref _size, size);
 
+    // The order of writes, which only a store that removes its oldest entries needs.
+    private long NextSequence() => _evictsOldest ? Interlocked.Increment(ref _sequence) : 0;
+
     /// <summary>
-    /// Throws if growing the store by the specified size would exceed the maximum size even after expired entries are swept out.
+    /// Makes room for growing the store by the specified size: sweeps out expired entries, and then removes the oldest entries if the store evicts, or
+    /// throws if growing it would still exceed the maximum size.
     /// </summary>
     private void EnsureRoom(long growth, DateTimeOffset now)
     {
         if (growth <= 0 || Interlocked.Read(ref _size) + growth <= _maxSize)
             return;
+
+        if (_evictsOldest && growth <= _maxSize)
+        {
+            Evict(growth, now);
+            return;
+        }
 
         if (SweepIfDue(ref _nextFullSweepTicks, FullSweepInterval, now) && Interlocked.Read(ref _size) + growth <= _maxSize)
             return;
@@ -278,6 +303,52 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
             LogFull(Interlocked.Read(ref _size), _maxSize);
 
         throw new ServiceUnavailableApiException(FullMessage) { ErrorCode = ApiErrorCodes.ShortLivedStoreFull, RetryAfter = FullRetryAfter };
+    }
+
+    /// <summary>
+    /// Removes the expired entries, and then the entries that were written longest ago, until the store is at most <see cref="EvictionRatio"/> full with
+    /// the specified growth. Writes that need room at the same time wait for the one that makes it.
+    /// </summary>
+    private void Evict(long growth, DateTimeOffset now)
+    {
+        lock (_evictionLock)
+        {
+            if (Interlocked.Read(ref _size) + growth <= _maxSize)
+                return;
+
+            long target = Math.Max((long)(_maxSize * EvictionRatio) - growth, 0);
+            var entries = _entries.ToArray();
+
+            foreach (var entry in entries)
+            {
+                if (entry.Value.IsExpired(now) && _entries.TryRemove(entry))
+                    AddSize(-entry.Value.Size);
+            }
+
+            if (Interlocked.Read(ref _size) <= target)
+                return;
+
+            long evicted = 0;
+
+            foreach (var entry in entries.Where(e => !e.Value.IsExpired(now)).OrderBy(e => e.Value.Sequence))
+            {
+                if (Interlocked.Read(ref _size) <= target)
+                    break;
+
+                // An entry that was replaced or removed since is left alone, and its replacement is newer.
+                if (_entries.TryRemove(entry))
+                {
+                    AddSize(-entry.Value.Size);
+                    evicted++;
+                }
+            }
+
+            Interlocked.Add(ref _evictedEntries, evicted);
+            Interlocked.Exchange(ref _lastEvictionTicks, now.UtcTicks);
+
+            if (IsDue(ref _nextFullWarningTicks, FullWarningInterval, now))
+                LogEvicting(evicted, _maxSize);
+        }
     }
 
     // Values that are never taken would otherwise stay forever, so expired entries are swept out from time to time as new ones are written.
@@ -309,6 +380,12 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
             "values expire. This is logged at most once a minute.")]
     private partial void LogFull(long size, long maxSize);
 
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The short-lived store is full: it removed its {Count} oldest entries to stay within the {MaxSize} bytes allowed by " +
+            "MemoryShortLivedStoreOptions.MaxSize. Entries are removed before they expire while the store stays full. This is logged at most once a minute.")]
+    private partial void LogEvicting(long count, long maxSize);
+
     /// <summary>
     /// A stored value or counter. Entries are immutable and compared by reference, so that updates and removals only succeed on the entry that was read.
     /// </summary>
@@ -320,27 +397,36 @@ public sealed partial class MemoryShortLivedStore : IShortLivedStore
         private readonly string? _value;
         private readonly long _count;
 
-        private Entry(string? value, long count, DateTimeOffset expiresUtc, long size)
+        private Entry(string? value, long count, DateTimeOffset expiresUtc, long size, long sequence)
         {
             _value = value;
             _count = count;
             ExpiresUtc = expiresUtc;
             Size = size;
+            Sequence = sequence;
         }
 
         public DateTimeOffset ExpiresUtc { get; }
+
+        /// <summary>
+        /// Gets the number of the write that wrote the entry, which tells which entries are the oldest.
+        /// </summary>
+        public long Sequence { get; }
 
         /// <summary>
         /// Gets the estimated memory that the entry and its key take up, in bytes.
         /// </summary>
         public long Size { get; }
 
-        public static Entry ForValue(string key, string value, DateTimeOffset expiresUtc)
+        public static Entry ForValue(string key, string value, DateTimeOffset expiresUtc, long sequence)
         {
-            return new(value, 0, expiresUtc, Overhead + (2L * (key.Length + value.Length)));
+            return new(value, 0, expiresUtc, Overhead + (2L * (key.Length + value.Length)), sequence);
         }
 
-        public static Entry ForCounter(string key, long count, DateTimeOffset expiresUtc) => new(null, count, expiresUtc, Overhead + (2L * key.Length));
+        public static Entry ForCounter(string key, long count, DateTimeOffset expiresUtc, long sequence)
+        {
+            return new(null, count, expiresUtc, Overhead + (2L * key.Length), sequence);
+        }
 
         public bool IsExpired(DateTimeOffset now) => ExpiresUtc <= now;
 

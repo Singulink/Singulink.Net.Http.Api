@@ -99,33 +99,10 @@ public sealed class SessionTokenStoreTests
     }
 
     [TestMethod]
-    [DataRow("Session/Token")]
-    [DataRow("Session\\Token")]
     [DataRow("Session:Token")]
-    [DataRow("Session*")]
-    [DataRow("Session?")]
-    [DataRow("\"Session\"")]
-    [DataRow("<Session>")]
-    [DataRow("Session|Token")]
-    [DataRow("Session\tToken")]
+    [DataRow("Session/Token")]
     [DataRow("CON")]
-    [DataRow("nul")]
-    [DataRow("Com1")]
-    [DataRow("LPT9")]
-    [DataRow("AUX.token")]
-    [DataRow("PRN .token")]
-    public void NameThatIsNotAWindowsFileName_ThrowsArgumentException(string name)
-    {
-        Should.Throw<ArgumentException>(() => new SessionTokenStore(name)).ParamName.ShouldBe("name");
-    }
-
-    [TestMethod]
-    [DataRow("SessionToken")]
-    [DataRow("My Service.Session-Token_2")]
-    [DataRow("Console")]
-    [DataRow("COM10")]
-    [DataRow("Sitzungstoken für Ünïcode")]
-    public void NameThatIsAWindowsFileName_IsAccepted(string name)
+    public void NameThatIsNotAFileName_IsAccepted(string name)
     {
         new SessionTokenStore(name).Name.ShouldBe(name);
     }

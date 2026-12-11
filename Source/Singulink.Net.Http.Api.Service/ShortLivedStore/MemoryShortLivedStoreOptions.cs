@@ -31,15 +31,15 @@ public sealed class MemoryShortLivedStoreOptions
     /// The size of an entry is estimated as 2 bytes per character of its key and value, plus about 120 bytes. Counters take up the same room as values.
     /// </para>
     /// <para>
-    /// When adding a value or a counter would exceed the size, expired entries are removed first. If that does not make enough room, the operation throws
-    /// a <see cref="ServiceUnavailableApiException"/> (<see cref="ApiErrorCodes.ShortLivedStoreFull"/>) and a warning is logged, at most once a minute.
-    /// Reading, taking and removing values, and changing existing counters, always work.
+    /// When adding a value or a counter would exceed the size, expired entries are removed first. If that does not make enough room, the store does what
+    /// <see cref="WhenFull"/> says: it refuses the write, or removes its oldest entries. Reading, taking and removing values, and changing existing counters,
+    /// always work.
     /// </para>
     /// <para>
     /// Everything that uses one store shares its size. While the app's store is the default memory store, each key of <see cref="ShortLivedStoreKeys"/> has a
     /// memory store of its own, with the named options of its key, such as
     /// <c>services.Configure&lt;MemoryShortLivedStoreOptions&gt;(ShortLivedStoreKeys.Uploads, o =&gt; o.MaxSize = ...)</c>, and the options without a name
-    /// set the store of the app's own values: four memory stores, one of up to 256 MiB and three of up to 64 MiB by default.
+    /// set the store of the app's own values: one store of up to 256 MiB, and one of up to 64 MiB for each key that is used.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is zero or negative.</exception>
@@ -51,6 +51,37 @@ public sealed class MemoryShortLivedStoreOptions
             field = value;
         }
     } = DefaultMaxSize;
+
+    /// <summary>
+    /// Gets or sets what the store does when a write needs more room than <see cref="MaxSize"/> leaves, after expired entries are removed. Default is
+    /// <see cref="MemoryShortLivedStoreFullMode.Refuse"/>, and <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/> in the named options of
+    /// <see cref="ShortLivedStoreKeys.IdempotencyKeys"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="MemoryShortLivedStoreFullMode.Refuse"/>: the write throws a <see cref="ServiceUnavailableApiException"/>
+    /// (<see cref="ApiErrorCodes.ShortLivedStoreFull"/>), and a warning is logged, at most once a minute.
+    /// </para>
+    /// <para>
+    /// <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/>: the entries that were written longest ago are removed until the store is at most 90% full
+    /// with the new entry, values and counters alike, whatever their lifetimes, and a warning is logged, at most once a minute. A value or counter larger
+    /// than <see cref="MaxSize"/> is still refused.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a value of <see cref="MemoryShortLivedStoreFullMode"/>.</exception>
+    public MemoryShortLivedStoreFullMode WhenFull {
+        get;
+        set {
+            EnsureNotFrozen();
+
+            if (value is not (MemoryShortLivedStoreFullMode.Refuse or MemoryShortLivedStoreFullMode.EvictOldest))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The value is not Refuse or EvictOldest.");
+            }
+
+            field = value;
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether the options are in use: the memory store checked them (see <see cref="Validate"/>) when it took them, and they can no

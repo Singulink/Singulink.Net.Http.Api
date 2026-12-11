@@ -26,6 +26,8 @@ public static class ApiFailures
     ///   <item>an <see cref="OperationCanceledException"/> whose inner exception is a <see cref="TimeoutException"/>: the request timed out;</item>
     ///   <item>a <see cref="ServiceUnavailableApiException"/> (503), such as one with <see cref="ApiErrorCodes.ShortLivedStoreFull"/> or
     ///   <see cref="ApiErrorCodes.CloudflareRangesUnavailable"/>;</item>
+    ///   <item>a <see cref="ConflictApiException"/> (409) with <see cref="ApiErrorCodes.IdempotencyKeyInProgress"/>: the first request with the request's
+    ///   idempotency key was still running;</item>
     ///   <item>an <see cref="ApiException"/> without an error code for a 502, 504 or 520 to 524 response: a gateway in front of the service, such as a
     ///   reverse proxy or Cloudflare, could not get an answer from it.</item>
     /// </list>
@@ -48,6 +50,7 @@ public static class ApiFailures
         SocketException => true,
         OperationCanceledException { InnerException: TimeoutException } => true,
         ServiceUnavailableApiException => true,
+        ConflictApiException { ErrorCode: ApiErrorCodes.IdempotencyKeyInProgress } => true,
         ApiException { ErrorCode: null, StatusCode: var status } => (int)status is 502 or 504 or (>= 520 and <= 524),
         _ => false,
     };

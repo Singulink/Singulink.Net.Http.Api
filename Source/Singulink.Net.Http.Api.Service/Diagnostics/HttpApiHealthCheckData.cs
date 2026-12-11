@@ -40,6 +40,12 @@ public static class HttpApiHealthCheckData
 
         /// <summary>When the store last refused a write (see <see cref="ShortLivedStoreUsage.LastRefusedWriteUtc"/>).</summary>
         public const string LastRefusedWrite = "last_refused_write";
+
+        /// <summary>The entries that the store removed to make room (see <see cref="ShortLivedStoreUsage.EvictedEntries"/>).</summary>
+        public const string EvictedEntries = "evicted_entries";
+
+        /// <summary>When the store last removed entries to make room (see <see cref="ShortLivedStoreUsage.LastEvictionUtc"/>).</summary>
+        public const string LastEviction = "last_eviction";
     }
 
     /// <summary>

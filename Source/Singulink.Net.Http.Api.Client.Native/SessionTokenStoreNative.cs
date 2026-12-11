@@ -4,11 +4,12 @@ namespace Singulink.Net.Http.Api.Client;
 // package than of the WinUI package. Members are only ever added, never changed or removed (see the project file).
 
 /// <summary>
-/// Keeps session tokens in keychain items on iOS that only this device can read, while it is unlocked, for <c>SessionTokenStore</c> in
-/// <c>Singulink.Net.Http.Api.Client.WinUI</c>. Other platforms aren't supported (see <see cref="IsSupported"/>).
+/// Keeps session tokens in keychain items on iOS that only this device can read, once it has been unlocked since it was turned on, for
+/// <c>SessionTokenStore</c> in <c>Singulink.Net.Http.Api.Client.WinUI</c>. Other platforms aren't supported (see <see cref="IsSupported"/>).
 /// </summary>
 /// <remarks>
-/// A token is written by changing the stored item in place, so that a write that fails keeps the token that was stored before.
+/// A token is written by changing the stored item in place, so that a write that fails leaves the token that was stored before it. Items that versions
+/// before 7.0 added, which only an unlocked device could read, are moved to the current protection at their next write.
 /// </remarks>
 internal static partial class SessionTokenStoreNative
 {
@@ -25,7 +26,8 @@ internal static partial class SessionTokenStoreNative
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty.</exception>
     /// <exception cref="PlatformNotSupportedException">This platform is not supported.</exception>
-    /// <exception cref="InvalidOperationException">The token could not be read, such as while the device is locked.</exception>
+    /// <exception cref="InvalidOperationException">The token could not be read, such as before the device is first unlocked after it is turned
+    /// on.</exception>
     public static string? Read(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -39,7 +41,8 @@ internal static partial class SessionTokenStoreNative
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="name"/> is empty.</exception>
     /// <exception cref="PlatformNotSupportedException">This platform is not supported.</exception>
-    /// <exception cref="InvalidOperationException">The token could not be stored or removed, such as while the device is locked.</exception>
+    /// <exception cref="InvalidOperationException">The token could not be stored or removed, such as before the device is first unlocked after it is
+    /// turned on.</exception>
     public static void Write(string name, string? token)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);

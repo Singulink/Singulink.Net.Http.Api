@@ -10,7 +10,7 @@ The errors that the toolkit reports itself carry an error code. The codes are co
 
 | Class | Codes |
 | --- | --- |
-| <xref:Singulink.Net.Http.Api.ApiErrorCodes> | Sessions, origins, rate limits, the short-lived store and Cloudflare forwarding (see [Session and Request Codes](#session-and-request-codes)). |
+| <xref:Singulink.Net.Http.Api.ApiErrorCodes> | Sessions, origins, rate limits, the short-lived store and Cloudflare forwarding (see [Session and Request Codes](#session-and-request-codes)), and idempotency keys (see [Idempotency Key Codes](#idempotency-key-codes)). |
 | <xref:Singulink.Net.Http.Api.SignInErrorCodes> | Sign-in codes, PKCE and device links (see [Sign-In Codes](#sign-in-codes)). |
 | <xref:Singulink.Net.Http.Api.PasskeyErrorCodes> | Passkey ceremonies (see [Passkey Codes](#passkey-codes)). |
 | <xref:Singulink.Net.Http.Api.UploadErrorCodes> | Chunked uploads (see [Upload Codes](#upload-codes)). |
@@ -46,6 +46,17 @@ catch (UnauthorizedApiException ex) when (ex.ErrorCode == ApiErrorCodes.SignInRe
 | `rate-limited` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.RateLimited> | 429 | A rate limit rejected the request (see [Rate Limiting](../guides/rate-limiting.md#rejection-responses)). |
 | `short-lived-store-full` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.ShortLivedStoreFull> | 503 | The memory short-lived store has no room for the state the request needs (see [Memory store's size](../guides/short-lived-store.md#memory-stores-size)). |
 | `cloudflare-ranges-unavailable` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.CloudflareRangesUnavailable> | 503 | The Cloudflare forwarding middleware refuses the request because Cloudflare's IP ranges are not loaded yet (see [Requests before the ranges are available](../guides/cloudflare.md#requests-before-the-ranges-are-available)). |
+
+## Idempotency Key Codes
+
+The codes of [idempotency keys](../guides/idempotency-keys.md), in <xref:Singulink.Net.Http.Api.ApiErrorCodes>:
+
+| Error code | Constant | Status | Reported when |
+| --- | --- | --- | --- |
+| `idempotency-key-invalid` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyInvalid> | 400 | The request's `Idempotency-Key` header holds more than one key, an empty key, or a key of more than 255 characters or with characters other than printable ASCII. |
+| `idempotency-key-mismatch` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyMismatch> | 422 | The key was used for another request of the same requester: one with another method, path, query or body. |
+| `idempotency-key-in-progress` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyInProgress> | 409 | The first request with the key was still running when the request stopped waiting for it. It has a `Retry-After` of a second, and <xref:Singulink.Net.Http.Api.Client.ApiFailures.IsTransient*?displayProperty=nameWithType> is `true` for it. |
+| `idempotency-key-answer-too-large` | <xref:Singulink.Net.Http.Api.ApiErrorCodes.IdempotencyKeyAnswerTooLarge> | 409 | The first request with the key finished, but its answer was larger than the service remembers, so it can't be given again. |
 
 ## Sign-In Codes
 

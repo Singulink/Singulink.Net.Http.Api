@@ -84,4 +84,32 @@ public static class WebApplicationExtensions
 
         return app;
     }
+
+    /// <summary>
+    /// Configures the application to use idempotency keys, which run a write request with an <c>Idempotency-Key</c> header once for its requester and key
+    /// and give the first one's answer to the requests with the same requester and key after it, as the idempotency keys guide describes.
+    /// </summary>
+    /// <param name="app">The application.</param>
+    /// <remarks>
+    /// <para>
+    /// Requires <see cref="ServiceCollectionExtensions.AddIdempotencyKeys{TSessionToken}(IServiceCollection, Action{IdempotencyKeyOptions}?)"/>.
+    /// </para>
+    /// <para>
+    /// The middleware covers the requests that reach it, and answers the repeated ones itself, so it is placed after the middleware that must see every
+    /// request or add to every answer, such as CORS (see <see cref="UseAllowedOrigins"/>), authentication and rate limiting, and after the routing
+    /// middleware if the app adds it, since it reads the request's endpoint.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException"><see cref="ServiceCollectionExtensions.AddIdempotencyKeys{TSessionToken}"/> was not called.</exception>
+    public static IApplicationBuilder UseIdempotencyKeys(this IApplicationBuilder app)
+    {
+        var pipeline = app.ApplicationServices.GetService<ServiceCollectionExtensions.IdempotencyKeyPipeline>() ?? throw new InvalidOperationException(
+            "Idempotency keys require their services. Register them with AddIdempotencyKeys.");
+
+        pipeline.IsUsed = true;
+        var services = app.ApplicationServices;
+        app.Use(next => new IdempotencyKeyMiddleware(next, services).InvokeAsync);
+
+        return app;
+    }
 }

@@ -97,7 +97,9 @@ public static class ChunkedUploadEndpointRouteBuilderExtensions
         uploads.AddEndpoint(endpoint);
 
         const string Upload = $"/{{{ChunkedUploads.IdRouteParameter}}}";
-        var group = endpoints.MapGroup(pattern).MapGroup("/" + ChunkedUploadProtocol.UploadsSegment);
+
+        // Each request of an upload is safe to repeat by the upload's ID, and the client sends no idempotency key with them.
+        var group = endpoints.MapGroup(pattern).MapGroup("/" + ChunkedUploadProtocol.UploadsSegment).DisableIdempotencyKeys();
 
         group.MapPost(string.Empty, (RequestDelegate)(context => uploads.CreateAsync(context, endpoint)));
         group.MapGet(Upload, (RequestDelegate)(context => uploads.GetStatusAsync(context, endpoint)));

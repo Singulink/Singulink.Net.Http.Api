@@ -30,6 +30,7 @@ public abstract partial class ApiClientBase
     private const string DefaultSessionCookieName = "__Host-session-token";
     private const int DefaultHttpClientRefreshDnsTimeout = 120 * 1000;
     private const string RequestTimeoutOptionName = "Singulink.Net.Http.Api.Client.RequestTimeout";
+    private const string WithoutIdempotencyKeyOptionName = "Singulink.Net.Http.Api.Client.WithoutIdempotencyKey";
 
     private const string SerializationSuppressionJustification =
         "The trimming requirement is enforced on the reflection-based constructors via RequiresUnreferencedCode, which also warns in AOT builds. The " +
@@ -44,6 +45,7 @@ public abstract partial class ApiClientBase
 #if NET
     private static readonly HttpMethod PatchMethod = HttpMethod.Patch;
     private static readonly HttpRequestOptionsKey<TimeSpan> RequestTimeoutOptionKey = new(RequestTimeoutOptionName);
+    private static readonly HttpRequestOptionsKey<bool> WithoutIdempotencyKeyOptionKey = new(WithoutIdempotencyKeyOptionName);
 #else
     private static readonly HttpMethod PatchMethod = new("PATCH");
 #endif
@@ -113,6 +115,22 @@ public abstract partial class ApiClientBase
     /// </para>
     /// </remarks>
     protected virtual TimeSpan RequestTimeout => _parentClient?.RequestTimeout ?? DefaultRequestTimeout;
+
+    /// <summary>
+    /// Gets a value indicating whether the client sends idempotency keys with its write requests. If a parent client exists, returns the parent's value by
+    /// default; otherwise <see langword="true"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// When it is <see langword="true"/>, the client sends an <c>Idempotency-Key</c> header on its write requests to the host of its base address (see
+    /// <see cref="IdempotencyKeys"/>). When it is <see langword="false"/>, it sends none, also within an operation that
+    /// <see cref="IdempotencyKeys.RunAsync(Func{Task})"/> runs.
+    /// </para>
+    /// <para>
+    /// A browser sends the header to a service on another origin only if the service's CORS policy allows it.
+    /// </para>
+    /// </remarks>
+    protected virtual bool SendsIdempotencyKeys => _parentClient?.SendsIdempotencyKeys ?? true;
 
     /// <summary>
     /// Gets the HTTP message handler that sends the client's requests instead of the handler that all clients share, or <see langword="null"/> for the shared
@@ -1355,6 +1373,7 @@ public abstract partial class ApiClientBase
 
         try
         {
+            AddIdempotencyKey(request);
             SetRequestContent(request, content);
             response = await GetHttpClient().SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }
@@ -1382,6 +1401,47 @@ public abstract partial class ApiClientBase
 
             throw;
         }
+    }
+
+    /// <summary>
+    /// Marks a request to be sent without an idempotency key, such as a request of the upload protocol, which is safe to repeat by the upload's ID.
+    /// </summary>
+    internal static void SendWithoutIdempotencyKey(HttpRequestMessage request)
+    {
+#if NET
+        request.Options.Set(WithoutIdempotencyKeyOptionKey, true);
+#else
+        request.Properties[WithoutIdempotencyKeyOptionName] = true;
+#endif
+    }
+
+    /// <summary>
+    /// Adds an <c>Idempotency-Key</c> header, if the client sends them (see <see cref="SendsIdempotencyKeys"/>), to a <c>POST</c>, <c>PUT</c>, <c>PATCH</c>
+    /// or <c>DELETE</c> to the host of the base address that has none and isn't marked to be sent without one (see <see cref="SendWithoutIdempotencyKey"/>),
+    /// with its key in the operation that <see cref="IdempotencyKeys"/> runs, or a new key.
+    /// </summary>
+    private void AddIdempotencyKey(HttpRequestMessage request)
+    {
+        var method = request.Method;
+
+        if (!SendsIdempotencyKeys ||
+            !(method == HttpMethod.Post || method == HttpMethod.Put || method == PatchMethod || method == HttpMethod.Delete) ||
+            !IsBaseAddressHost(request.RequestUri) ||
+            request.Headers.Contains(IdempotencyKeyHeader.Name))
+        {
+            return;
+        }
+
+#if NET
+        if (request.Options.TryGetValue(WithoutIdempotencyKeyOptionKey, out bool isWithout) && isWithout)
+            return;
+#else
+        if (request.Properties.ContainsKey(WithoutIdempotencyKeyOptionName))
+            return;
+#endif
+
+        string key = IdempotencyKeys.GetKey(method, request.RequestUri!);
+        request.Headers.TryAddWithoutValidation(IdempotencyKeyHeader.Name, IdempotencyKeyHeader.Format(key));
     }
 
     /// <summary>

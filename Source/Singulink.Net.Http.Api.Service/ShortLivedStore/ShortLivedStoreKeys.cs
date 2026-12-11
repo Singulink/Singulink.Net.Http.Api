@@ -47,7 +47,16 @@ public static class ShortLivedStoreKeys
     public const string Uploads = "httpapi:uploads";
 
     /// <summary>
+    /// The key of the store of idempotency keys, which keeps the answers of requests so that a request made again gets the same answer.
+    /// </summary>
+    /// <remarks>
+    /// Its memory store removes its oldest entries when it is full, rather than refusing writes (see <see cref="MemoryShortLivedStoreOptions.WhenFull"/>). A
+    /// store that keeps its values in this process only answers the requests made again to the same server.
+    /// </remarks>
+    public const string IdempotencyKeys = "httpapi:idempotency-keys";
+
+    /// <summary>
     /// Gets a value indicating whether a key is one of the toolkit's keys.
     /// </summary>
-    internal static bool IsToolkitKey(string? key) => key is SignIn or RateLimiting or Uploads;
+    internal static bool IsToolkitKey(string? key) => key is SignIn or RateLimiting or Uploads or IdempotencyKeys;
 }

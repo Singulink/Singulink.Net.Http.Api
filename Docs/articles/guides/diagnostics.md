@@ -40,6 +40,7 @@ Or add the checks one at a time, each with an optional name, failure status and 
 | Hub sessions | Session handling. |
 | The rate limits | ASP.NET Core's rate limiting. |
 | The store of `RateLimiting` | ASP.NET Core's rate limiting, when a short-lived store is registered. |
+| The store of `IdempotencyKeys` | Idempotency keys. |
 | Cloudflare forwarding | Cloudflare forwarding. |
 
 Two checks of the same name make the health check service fail when it starts, so a check that the app adds as well needs a name of its own.
@@ -50,13 +51,13 @@ Each check is tagged `httpapi` and with its feature, such as `uploads`, unless t
 
 | Check | Fails (the failure status, `Unhealthy` by default) | `Degraded` |
 | --- | --- | --- |
-| Short-lived store | The store can't be read (<xref:Singulink.Net.Http.Api.Service.IShortLivedStore.GetUsageAsync*> throws) | The store refused a write because it was full within the last minute, or it is more than 90% full |
+| Short-lived store | The store can't be read (<xref:Singulink.Net.Http.Api.Service.IShortLivedStore.GetUsageAsync*> throws) | The store refused a write because it was full within the last minute, or it is more than 90% full, unless it is a store that removes entries to make room |
 | Chunked uploads | The upload store can't be read (<xref:Singulink.Net.Http.Api.Service.Uploads.IUploadStore.GetUsageAsync*> throws), or the total length of the open uploads can't be read from the short-lived store | The last cleanup failed; or the open uploads have taken up <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize>; or the store has less space available than the open uploads can still take up under <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize> (without that limit, less than the largest upload that the service accepts) |
 | Rate limits | Never | The short-lived store couldn't count a request of a limit within the last 5 minutes |
 | Hub sessions | Never | A recheck of the sessions in the last round failed, such as when the session store couldn't be reached |
 | Cloudflare | No ranges are loaded, so every request is refused | The downloaded ranges are older than <xref:Singulink.Net.Http.Api.Service.CloudflareForwardingOptions.StaleWarningAge> |
 
-A store that refuses writes because it is full is `Degraded` whatever the failure status: it protects itself, the writes it refuses fail and everything else works.
+A store that refuses writes because it is full is `Degraded` whatever the failure status: it protects itself, the writes it refuses fail and everything else works. A store that removes its oldest entries to make room works as it is meant to when it is full, so it stays `Healthy`, with the number of entries it removed and the time of the last removal in the check's data. Such a store is near full whenever it has been full, so how full it is doesn't count.
 
 The uploads check is `Degraded` while the open uploads have taken up <xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.MaxTotalSize>. That is when the service refuses new uploads with `503` (`upload-storage-full`) until uploads end. The limits of each user are not part of the rules.
 
@@ -123,6 +124,7 @@ builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter("Sin
 | `httpapi.short_lived_store.usage` | Observable up-down counter | `By` | `httpapi.short_lived_store.key` |
 | `httpapi.short_lived_store.limit` | Observable up-down counter | `By` | `httpapi.short_lived_store.key` |
 | `httpapi.short_lived_store.refused_writes` | Observable counter | `{write}` | `httpapi.short_lived_store.key` |
+| `httpapi.short_lived_store.evictions` | Observable counter | `{entry}` | `httpapi.short_lived_store.key` |
 | `httpapi.upload.running_handlers` | Observable up-down counter | `{upload}` | |
 | `httpapi.upload.pending_claim_releases` | Observable up-down counter | `{claim}` | |
 | `httpapi.upload.open.count` | Gauge | `{upload}` | |
@@ -136,6 +138,10 @@ builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter("Sin
 | `httpapi.upload.cleanup.duration` | Histogram | `s` | `httpapi.upload.cleanup.result`: `completed`, `failed` |
 | `httpapi.rate_limiting.queued_requests` | Observable up-down counter | `{request}` | `httpapi.rate_limiting.policy` |
 | `httpapi.rate_limiting.rejections` | Counter | `{request}` | `httpapi.rate_limiting.policy`, `httpapi.rate_limiting.reason`: `limit`, `store_unavailable` |
+| `httpapi.idempotency.replays` | Counter | `{request}` | |
+| `httpapi.idempotency.waits` | Counter | `{request}` | |
+| `httpapi.idempotency.rejections` | Counter | `{request}` | `httpapi.idempotency.reason`: `mismatch`, `in_progress`, `answer_too_large` |
+| `httpapi.idempotency.unprotected` | Counter | `{request}` | |
 | `httpapi.session.hub_connections` | Observable up-down counter | `{connection}` | `httpapi.session.token_type` |
 | `httpapi.session.hub_connections_ended` | Counter | `{connection}` | `httpapi.session.token_type` |
 | `httpapi.cloudflare.range.count` | Gauge | `{range}` | |
@@ -155,6 +161,8 @@ What some instruments report:
 - Only memory stores that the toolkit creates have store instruments: a store of the app's own, such as one over Redis, is reported by its own exporters, and a <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStore> that the app creates with `new` isn't observed.
 - `httpapi.upload.open.count` and `open.size` are those of the last cleanup, every 5 minutes.
 - `httpapi.upload.store.available` is reported for the directory store only, and not for a few minutes after a read of it failed.
+- `httpapi.short_lived_store.evictions` counts the entries that a memory store removed before they expired to make room for new ones (see [When a memory store is full](short-lived-store.md#when-a-memory-store-is-full)).
+- `httpapi.idempotency.replays` counts the requests answered with the remembered answer of the first request with their key, `waits` the requests that waited for it to finish, and `unprotected` the requests that ran, or whose answer was not remembered, because the store or the requester resolver failed (see [Making Requests Safe to Repeat](idempotency-keys.md#when-the-store-fails)).
 - The global limiter has no policy, so its measurements have no `httpapi.rate_limiting.policy` tag, as in ASP.NET Core's rate limiting metrics.
 
 ASP.NET Core's own meters report requests by route and status code, rate limiting's leases and queues, and SignalR's connections, which the toolkit doesn't repeat.

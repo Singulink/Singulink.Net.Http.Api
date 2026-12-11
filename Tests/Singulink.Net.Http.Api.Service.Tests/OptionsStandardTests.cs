@@ -42,6 +42,10 @@ public sealed class OptionsStandardTests
         sessionHandling.Freeze();
         OptionsAssertions.ShouldBeFrozen(sessionHandling);
 
+        var idempotencyKeys = new IdempotencyKeyOptions();
+        idempotencyKeys.Freeze();
+        OptionsAssertions.ShouldBeFrozen(idempotencyKeys);
+
         var rateLimit = new ClientRateLimitOptions { PermitLimit = 10, ExemptNetworks = { "10.0.0.0/8" } };
         rateLimit.Freeze();
         OptionsAssertions.ShouldBeFrozen(rateLimit);

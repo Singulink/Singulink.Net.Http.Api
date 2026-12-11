@@ -67,13 +67,13 @@ Windows start at fixed times on the clock (a one-hour window starts at every ful
 
 ## Memory Store's Size
 
-The default store, <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStore>, keeps everything in the memory of its server. With it, a service has up to four memory stores:
+The default store, <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStore>, keeps everything in the memory of its server. With it, a service has up to five memory stores:
 
 | Memory store | Holds about |
 | --- | --- |
 | The store of the app's own values | 256 MiB of values and counters. |
 | The store of each key of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys> that a feature in use resolves | 64 MiB. |
-| All of them together | Up to 448 MiB. |
+| All of them together | Up to 512 MiB. |
 
 Their sizes are set with <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreOptions.MaxSize> in bytes:
 
@@ -85,11 +85,23 @@ builder.Services.AddShortLivedStore(options => options.MaxSize = 64 * 1024 * 102
 builder.Services.Configure<MemoryShortLivedStoreOptions>(ShortLivedStoreKeys.Uploads, options => options.MaxSize = 32 * 1024 * 1024);
 ```
 
-Everything that uses one store shares its size, so the app's values, the sign-in state, the rate limit counts and the counts of open uploads each have a size of their own. The uploads short-lived store holds two counters for each user who has open uploads or had some in the last 15 minutes, and one for all users. It keeps each of these counters once for every machine whose servers count their own open uploads.
+Everything that uses one store shares its size, so the app's values, the sign-in state, the rate limit counts, the counts of open uploads and the answers of idempotency keys each have a size of their own. The uploads short-lived store holds two counters for each user who has open uploads or had some in the last 15 minutes, and one for all users. It keeps each of these counters once for every machine whose servers count their own open uploads.
 
 #### When a memory store is full
 
-The size is an estimate: each entry counts 2 bytes per character of its key and value, plus about 120 bytes. When adding a value or starting a counter would go over it, the store first removes expired entries. If that does not make enough room:
+The size is an estimate: each entry counts 2 bytes per character of its key and value, plus about 120 bytes. When adding a value or starting a counter would go over it, the store first removes expired entries. If that does not make enough room, it does what <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreOptions.WhenFull> says:
+
+| Setting | What the store does |
+| --- | --- |
+| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.Refuse> | Refuses the write, as described below. The default, except for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
+| <xref:Singulink.Net.Http.Api.Service.MemoryShortLivedStoreFullMode.EvictOldest> | Removes the entries that were written longest ago, values and counters alike and whatever their lifetimes, until it is at most 90% full with the new entry. A warning is logged, at most once a minute. A value or counter larger than the whole store is still refused. The default for the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. |
+
+```csharp
+// The store of the app's own values.
+builder.Services.AddShortLivedStore(options => options.WhenFull = MemoryShortLivedStoreFullMode.EvictOldest);
+```
+
+When a store refuses a write:
 
 - the operation throws a <xref:Singulink.Net.Http.Api.ServiceUnavailableApiException> with the error code `short-lived-store-full` and a `Retry-After` of a minute, so the request receives a `503 Service Unavailable` error;
 - a warning is logged, at most once a minute;

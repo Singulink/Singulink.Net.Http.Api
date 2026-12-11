@@ -119,6 +119,7 @@ The upload reports an <xref:Singulink.Net.Http.Api.Client.UploadProgress> to <xr
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> | The bytes of the chunks that the service has acknowledged, and, on some platforms, of the chunks being sent (see below). |
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.Length> | The length of the file. |
 | <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsProcessing> | `true` once the service has every chunk and the upload is being completed, while the handler runs. |
+| <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse> | `true` while a request without file content waits for its response: the creation of an upload in chunks, the reads of its status, its completion until the response starts, and the cancellation of its handler. A request that is made again after a failure waits through the waits between its attempts, until one is answered or it fails for good, and the completion also through the reads of the status between its attempts. `false` while chunks and direct uploads are sent, which ends the completion's wait when chunks are sent again. |
 
 What <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> counts depends on the platform:
 
@@ -131,6 +132,8 @@ What <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> counts de
 A direct upload counts the bytes of its request as those of a chunk, and reports the processing once the service has the whole file. The bytes of a request that fails are no longer counted, so <xref:Singulink.Net.Http.Api.Client.UploadProgress.BytesUploaded> goes back when a chunk is sent again, and when the service reports chunks missing that it had acknowledged.
 
 #### How progress is reported
+
+A report is made when any of these properties changes, so a report can differ from the one before it only in <xref:Singulink.Net.Http.Api.Client.UploadProgress.IsWaitingForResponse>.
 
 The upload reports from the threads that send its requests and read their responses, one report at a time. A report that takes long holds up only the thread that makes it. If the progress changes meanwhile, the latest progress is reported next. A <xref:System.Progress`1> reports on the synchronization context of the thread that created it.
 

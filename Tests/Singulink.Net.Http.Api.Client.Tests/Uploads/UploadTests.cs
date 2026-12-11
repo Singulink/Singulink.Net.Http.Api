@@ -164,6 +164,55 @@ public sealed class UploadTests
     }
 
     [TestMethod]
+    public async Task RequestMadeAgain_WaitsForItsResponseThroughTheWaitsBetweenItsAttempts()
+    {
+        var time = new ManualTimeProvider(manualTimers: true);
+        var service = new FakeUploadService();
+        var client = new TestApiClient(service);
+        var progress = new RecordingProgress<UploadProgress>();
+        var options = Options(time);
+        options.Progress = progress;
+        int creates = 0;
+        int completions = 0;
+
+        service.After = (request, response) => request.Kind is UploadRequestKind.Create && Interlocked.Increment(ref creates) <= 2
+            ? throw new HttpRequestException("The connection was reset.")
+            : response;
+
+        // The first completion fails to connect, and the second finds the upload incomplete, with nothing missing, so the status is read and the completion
+        // is made again after a wait.
+        service.Before = (request, _) => {
+            if (request.Kind is not UploadRequestKind.Complete)
+                return Task.FromResult<HttpResponseMessage?>(null);
+
+            return Interlocked.Increment(ref completions) switch {
+                1 => throw new HttpRequestException("The connection failed."),
+                2 => Task.FromResult<HttpResponseMessage?>(
+                    ApiErrorResponse.Create(new ConflictApiException("Chunks are missing.") { ErrorCode = UploadErrorCodes.Incomplete })),
+                _ => Task.FromResult<HttpResponseMessage?>(null),
+            };
+        };
+
+        var upload = client.UploadFileAsync<TestItem>("files", TextSource(Content), options: options, cancellationToken: CancellationToken);
+
+        for (int i = 0; i < 4; i++)
+        {
+            await WaitUntilAsync(() => time.PendingTimerCount > 0);
+            progress.Reports[^1].IsWaitingForResponse.ShouldBeTrue();
+            time.Advance(TimeSpan.FromSeconds(5));
+        }
+
+        await WithinTimeout(upload);
+        creates.ShouldBe(3);
+        completions.ShouldBe(3);
+        service.Requests.Select(r => r.Kind).ShouldContain(UploadRequestKind.Status);
+
+        // The creation waits once, from its first attempt until its third is answered, and so does the completion.
+        progress.Reports.Select(p => p.IsWaitingForResponse).Where((waits, i) => i is 0 || waits != progress.Reports[i - 1].IsWaitingForResponse)
+            .ShouldBe([true, false, true, false]);
+    }
+
+    [TestMethod]
     public async Task IdConflict_IsThrownWithoutRetrying()
     {
         var service = new FakeUploadService();
@@ -536,8 +585,7 @@ public sealed class UploadTests
         var reports = progress.Reports;
         reports.Select(p => p.BytesUploaded).ShouldBeInOrder(SortDirection.Ascending);
         reports.ShouldAllBe(p => p.BytesUploaded % 4 == 0);
-        reports[^2].ShouldBe(new UploadProgress(36, 36, false));
-        reports[^1].ShouldBe(new UploadProgress(36, 36, true));
+        reports.Skip(reports.Count - 4).ShouldBe([new(36, 36, false), new(36, 36, true), new(36, 36, true, true), new(36, 36, true)]);
     }
 
     [TestMethod]
@@ -552,9 +600,11 @@ public sealed class UploadTests
         };
         await client.UploadFileAsync<TestItem>("files", BytesSource(200 * KiB), options: options, cancellationToken: CancellationToken);
 
+        // The creation and the completion wait for their responses.
         progress.Reports.ShouldBe([
+            new(0, 200 * KiB, false, true), new(0, 200 * KiB, false),
             new(64 * KiB, 200 * KiB, false), new(128 * KiB, 200 * KiB, false), new(160 * KiB, 200 * KiB, false), new(200 * KiB, 200 * KiB, false),
-            new(200 * KiB, 200 * KiB, true),
+            new(200 * KiB, 200 * KiB, true), new(200 * KiB, 200 * KiB, true, true), new(200 * KiB, 200 * KiB, true),
         ]);
     }
 
@@ -570,7 +620,11 @@ public sealed class UploadTests
         };
         await client.UploadFileAsync<TestItem>("files", BytesSource(200 * KiB), options: options, cancellationToken: CancellationToken);
 
-        progress.Reports.ShouldBe([new(160 * KiB, 200 * KiB, false), new(200 * KiB, 200 * KiB, false), new(200 * KiB, 200 * KiB, true)]);
+        progress.Reports.ShouldBe([
+            new(0, 200 * KiB, false, true), new(0, 200 * KiB, false),
+            new(160 * KiB, 200 * KiB, false), new(200 * KiB, 200 * KiB, false),
+            new(200 * KiB, 200 * KiB, true), new(200 * KiB, 200 * KiB, true, true), new(200 * KiB, 200 * KiB, true),
+        ]);
     }
 
     [TestMethod]
@@ -604,7 +658,7 @@ public sealed class UploadTests
         await AdvanceWhenWaitingAsync(time, TimeSpan.FromSeconds(1));
         await WithinTimeout(upload);
 
-        progress.Reports.Select(p => p.BytesUploaded / KiB).ShouldBe([64, 128, 160, 0, 64, 128, 160, 200, 200]);
+        progress.Reports.Where(p => !p.IsWaitingForResponse).Select(p => p.BytesUploaded / KiB).ShouldBe([0, 64, 128, 160, 0, 64, 128, 160, 200, 200, 200]);
         progress.Reports.Last().IsProcessing.ShouldBeTrue();
     }
 
@@ -1057,8 +1111,11 @@ public sealed class UploadTests
         opened.Count.ShouldBe(2);
         opened[1].IsDisposed.ShouldBeTrue();
 
+        // The creation and the completions wait for their responses, the first completion through the read of the status, until the missing chunk is sent.
         progress.Reports.ShouldBe([
-            new(4, 10, false), new(8, 10, false), new(10, 10, false), new(10, 10, true), new(6, 10, false), new(10, 10, false), new(10, 10, true),
+            new(0, 10, false, true), new(0, 10, false),
+            new(4, 10, false), new(8, 10, false), new(10, 10, false), new(10, 10, true), new(10, 10, true, true), new(10, 10, true),
+            new(6, 10, false), new(10, 10, false), new(10, 10, true), new(10, 10, true, true), new(10, 10, true),
         ]);
     }
 
@@ -1898,6 +1955,31 @@ public sealed class UploadTests
         options.IsFrozen.ShouldBeFalse();
         await client.UploadFileAsync<TestItem>("files", TextSource(Content), options: options, cancellationToken: CancellationToken);
         OptionsAssertions.ShouldBeFrozen(options);
+    }
+
+    [TestMethod]
+    public async Task RequestsOfUploads_HaveNoIdempotencyKey_InARunToo()
+    {
+        var service = new FakeUploadService { HasDirectUploads = true };
+        var client = new TestApiClient(service) { SendsKeys = true };
+        var failing = new FakeUploadService();
+        var failingClient = new TestApiClient(failing) { SendsKeys = true };
+        failing.Complete = _ => ApiErrorResponse.Create(new BadRequestApiException("The file is not valid."));
+
+        await new IdempotencyKeys().RunAsync(async () => {
+            await client.UploadFileAsync<TestItem>("files", TextSource(Content), options: Options(), cancellationToken: CancellationToken);
+            await client.UploadFileAsync<TestItem>("files", TextSource(Content), cancellationToken: CancellationToken);
+            await Should.ThrowAsync<BadRequestApiException>(
+                () => failingClient.UploadFileAsync<TestItem>("files", TextSource(Content), options: Options(), cancellationToken: CancellationToken));
+        });
+
+        service.Requests.Select(r => r.Kind).ShouldBe([
+            UploadRequestKind.Create, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Chunk, UploadRequestKind.Complete,
+            UploadRequestKind.Direct,
+        ]);
+
+        failing.Requests.Select(r => r.Kind).ShouldContain(UploadRequestKind.Abort);
+        service.Requests.Concat(failing.Requests).ShouldAllBe(r => !r.Headers.ContainsKey("Idempotency-Key"));
     }
 
     private static UploadOptions Options(ManualTimeProvider? time = null, int? chunkSize = null) =>

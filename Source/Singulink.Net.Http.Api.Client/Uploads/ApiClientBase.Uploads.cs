@@ -257,133 +257,143 @@ public abstract partial class ApiClientBase
             ExceptionDispatchInfo.Capture(await FailUploadAsync(run, ex).ConfigureAwait(false)).Throw();
         }
 
-        while (true)
+        // The completion waits for its response from its first attempt until the response of one starts, through the reads of the status and the waits
+        // before it is made again (see RecoverCompletionAsync).
+        try
         {
-            // A direct upload reports the processing once the service has its body.
-            if (!isDirect)
-                run.Progress.SetProcessing();
-
-            if (run.Progress.ReportFailure is { } reportFailure)
-                ExceptionDispatchInfo.Capture(await FailUploadAsync(run, reportFailure).ConfigureAwait(false)).Throw();
-
-            Exception? failure = null;
-            bool isItemLate = false;
-            bool hasItems = false;
-            int itemCount = 0;
-
-            using (var watchdog = new CompletionWatchdog(run, token))
+            while (true)
             {
-                var stream = isDirect ? SendDirectAsync<TItem>(run, watchdog, watchdog.Token) : SendCompletionAsync<TItem>(run, watchdog, watchdog.Token);
-                var items = stream.GetAsyncEnumerator(watchdog.Token);
+                // A direct upload reports the processing once the service has its body.
+                if (!isDirect)
+                    run.Progress.SetProcessing();
+
+                if (run.Progress.ReportFailure is { } reportFailure)
+                    ExceptionDispatchInfo.Capture(await FailUploadAsync(run, reportFailure).ConfigureAwait(false)).Throw();
+
+                Exception? failure = null;
+                bool isItemLate = false;
+                bool hasItems = false;
+                int itemCount = 0;
+
+                using (var watchdog = new CompletionWatchdog(run, token))
+                {
+                    var stream = isDirect ? SendDirectAsync<TItem>(run, watchdog, watchdog.Token) : SendCompletionAsync<TItem>(run, watchdog, watchdog.Token);
+                    var items = stream.GetAsyncEnumerator(watchdog.Token);
+
+                    try
+                    {
+                        while (true)
+                        {
+                            bool hasItem;
+
+                            try
+                            {
+                                hasItem = await items.MoveNextAsync().ConfigureAwait(false);
+                            }
+                            catch (Exception ex)
+                            {
+                                failure = ex;
+                                break;
+                            }
+
+                            if (!hasItem)
+                                break;
+
+                            // The time the app takes with the item is not silence of the stream. An item that arrives just as the stream is found silent for
+                            // too long is left to the completion that is made again, which starts with the latest item: this one or a later one.
+                            if (!watchdog.TryPause())
+                            {
+                                isItemLate = true;
+                                break;
+                            }
+
+                            hasItems = true;
+
+                            if (singleItem && ++itemCount > 1)
+                            {
+                                failure = new FormatException(
+                                    "The completion of the upload streamed more than one item. UploadStreamingAsync reads the items of a handler that " +
+                                    "streams them.");
+                                break;
+                            }
+
+                            yield return items.Current;
+                            watchdog.Resume();
+                        }
+                    }
+                    finally
+                    {
+                        await items.DisposeAsync().ConfigureAwait(false);
+                    }
+
+                    if (failure is null && !isItemLate)
+                        yield break;
+
+                    if (watchdog.HasExpired && !token.IsCancellationRequested)
+                        failure = CreateCompletionIdleException(options.CompletionIdleTimeout, failure);
+
+                    failure ??= new OperationCanceledException(token);
+
+                    // Items and pings of a stream that broke off show that the handler runs, so the completion is made again as after a first failure. A stream
+                    // that ends with an error of the service, such as a handler that can't run at the moment, is no success, items or not, since the handler
+                    // that runs again starts over. Only the errors of a server that stops and of a store that can't be reached for a moment, which say nothing
+                    // about the handler, end the stream as if it broke off.
+                    bool isBrokenOff = failure is not ApiException || SaysNothingAboutTheHandler(failure);
+
+                    if (isBrokenOff && (hasItems || watchdog.WasActive))
+                    {
+                        run.Retry.OnSuccess();
+                        run.FailedCompletions = 0;
+                    }
+                }
 
                 try
                 {
-                    while (true)
+                    bool isDirectFailure = isDirect && run.UploadPath is null;
+                    token.ThrowIfCancellationRequested();
+
+                    // A request that the failed report stopped fails with another exception.
+                    if (run.Progress.ReportFailure is { } failedReport)
+                        ExceptionDispatchInfo.Capture(failedReport).Throw();
+
+                    if (isDirectFailure)
                     {
-                        bool hasItem;
-
-                        try
-                        {
-                            hasItem = await items.MoveNextAsync().ConfigureAwait(false);
-                        }
-                        catch (Exception ex)
-                        {
-                            failure = ex;
-                            break;
-                        }
-
-                        if (!hasItem)
-                            break;
-
-                        // The time the app takes with the item is not silence of the stream. An item that arrives just as the stream is found silent for
-                        // too long is left to the completion that is made again, which starts with the latest item: this one or a later one.
-                        if (!watchdog.TryPause())
-                        {
-                            isItemLate = true;
-                            break;
-                        }
-
-                        hasItems = true;
-
-                        if (singleItem && ++itemCount > 1)
-                        {
-                            failure = new FormatException(
-                                "The completion of the upload streamed more than one item. UploadStreamingAsync reads the items of a handler that " +
-                                "streams them.");
-                            break;
-                        }
-
-                        yield return items.Current;
-                        watchdog.Resume();
+                        isDirect = await RecoverDirectUploadAsync(run, failure, token).ConfigureAwait(false);
+                        continue;
                     }
+
+                    // Once the service has answered the direct upload with the upload's path, the upload goes on as one in chunks.
+                    isDirect = false;
+                    await RecoverCompletionAsync(run, failure, token).ConfigureAwait(false);
                 }
-                finally
+                catch (Exception ex) when (cancellation.IsRequested && !run.IsCancelSent)
                 {
-                    await items.DisposeAsync().ConfigureAwait(false);
+                    // A request that can start the handler was sent, so the service is asked to cancel the upload, and its answer tells how the upload goes on:
+                    // it ends at once, or its completion tells how it ended.
+                    run.IsCancelSent = true;
+
+                    // A cancellation that fails for good throws its failure as is, without FailUploadAsync: how the upload ended is unknown, so it isn't
+                    // aborted, and the service removes it when it expires if it is still there.
+                    if (!await CancelOnServiceAsync(run).ConfigureAwait(false))
+                        throw cancellation.CreateException(run.Progress.ReportFailure ?? ex);
+
+                    // The completion is made without the app's token, which is cancelled, with the upload's ID if the service hasn't answered with its path.
+                    token = CancellationToken.None;
+                    isDirect = false;
+
+                    if (run.UploadPath is null)
+                        run.SetUploadPath(run.Id.ToString("D"));
                 }
-
-                if (failure is null && !isItemLate)
-                    yield break;
-
-                if (watchdog.HasExpired && !token.IsCancellationRequested)
-                    failure = CreateCompletionIdleException(options.CompletionIdleTimeout, failure);
-
-                failure ??= new OperationCanceledException(token);
-
-                // Items and pings of a stream that broke off show that the handler runs, so the completion is made again as after a first failure. A stream
-                // that ends with an error of the service, such as a handler that can't run at the moment, is no success, items or not, since the handler
-                // that runs again starts over. Only the errors of a server that stops and of a store that can't be reached for a moment, which say nothing
-                // about the handler, end the stream as if it broke off.
-                bool isBrokenOff = failure is not ApiException || SaysNothingAboutTheHandler(failure);
-
-                if (isBrokenOff && (hasItems || watchdog.WasActive))
+                catch (Exception ex)
                 {
-                    run.Retry.OnSuccess();
-                    run.FailedCompletions = 0;
+                    run.EndCompletionWait();
+                    ExceptionDispatchInfo.Capture(await FailUploadAsync(run, ex).ConfigureAwait(false)).Throw();
                 }
             }
-
-            try
-            {
-                bool isDirectFailure = isDirect && run.UploadPath is null;
-                token.ThrowIfCancellationRequested();
-
-                // A request that the failed report stopped fails with another exception.
-                if (run.Progress.ReportFailure is { } failedReport)
-                    ExceptionDispatchInfo.Capture(failedReport).Throw();
-
-                if (isDirectFailure)
-                {
-                    isDirect = await RecoverDirectUploadAsync(run, failure, token).ConfigureAwait(false);
-                    continue;
-                }
-
-                // Once the service has answered the direct upload with the upload's path, the upload goes on as one in chunks.
-                isDirect = false;
-                await RecoverCompletionAsync(run, failure, token).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (cancellation.IsRequested && !run.IsCancelSent)
-            {
-                // A request that can start the handler was sent, so the service is asked to cancel the upload, and its answer tells how the upload goes on:
-                // it ends at once, or its completion tells how it ended.
-                run.IsCancelSent = true;
-
-                // A cancellation that fails for good throws its failure as is, without FailUploadAsync: how the upload ended is unknown, so it isn't
-                // aborted, and the service removes it when it expires if it is still there.
-                if (!await CancelOnServiceAsync(run).ConfigureAwait(false))
-                    throw cancellation.CreateException(run.Progress.ReportFailure ?? ex);
-
-                // The completion is made without the app's token, which is cancelled, with the upload's ID if the service hasn't answered with its path.
-                token = CancellationToken.None;
-                isDirect = false;
-
-                if (run.UploadPath is null)
-                    run.SetUploadPath(run.Id.ToString("D"));
-            }
-            catch (Exception ex)
-            {
-                ExceptionDispatchInfo.Capture(await FailUploadAsync(run, ex).ConfigureAwait(false)).Throw();
-            }
+        }
+        finally
+        {
+            run.EndCompletionWait();
         }
     }
 
@@ -627,8 +637,12 @@ public abstract partial class ApiClientBase
 
             try
             {
+                var request = CreateRequest(HttpMethod.Post, run.UploadsPath, run.Query);
+                SendWithoutIdempotencyKey(request);
+
                 return await SendForUploadJsonAsync(
-                    CreateRequest(HttpMethod.Post, run.UploadsPath, run.Query),
+                    run,
+                    request,
                     JsonContent.Create(run.CreateCommand(), UploadJsonContext.Default.CreateUploadCommand),
                     UploadJsonContext.Default.UploadSession,
                     cancellationToken).ConfigureAwait(false);
@@ -803,6 +817,7 @@ public abstract partial class ApiClientBase
             {
                 var request = CreateRequest(HttpMethod.Put, run.UploadPath!);
                 SetRequestTimeout(request, Timeout.InfiniteTimeSpan);
+                SendWithoutIdempotencyKey(request);
 
                 HttpContent content = run.Options.CountsWrittenBytes
                     ? new ChunkContent(buffer, length, attempt, inactivity)
@@ -843,13 +858,14 @@ public abstract partial class ApiClientBase
     }
 
     /// <summary>
-    /// Creates a <c>POST</c> of an upload, with its query string, whose streaming response has no timeout of its own. The path is already escaped, so it is
-    /// passed as a string rather than interpolated.
+    /// Creates a <c>POST</c> of an upload, with its query string and without an idempotency key, whose streaming response has no timeout of its own. The
+    /// path is already escaped, so it is passed as a string rather than interpolated.
     /// </summary>
     private HttpRequestMessage CreateStreamingUploadRequest(UploadRun run, string escapedPath, string segment)
     {
         var request = CreateRequest(HttpMethod.Post, escapedPath + "/" + segment, run.Query);
         SetRequestTimeout(request, Timeout.InfiniteTimeSpan);
+        SendWithoutIdempotencyKey(request);
 
         return request;
     }
@@ -866,7 +882,11 @@ public abstract partial class ApiClientBase
 
         var request = CreateStreamingUploadRequest(run, run.UploadPath!, ChunkedUploadProtocol.CompleteSegment);
         var items = SendStreamingAsync<TItem>(request, null, cancellationToken).GetAsyncEnumerator(cancellationToken);
-        var callbacks = new StreamCallbacks(watchdog.OnActivity, null);
+
+        // The request is sent when the first item is read, and waits until its response starts. A completion that fails before then goes on waiting
+        // until it is made again.
+        run.StartCompletionWait();
+        var callbacks = new StreamCallbacks(watchdog.OnActivity, _ => run.EndCompletionWait());
 
         try
         {
@@ -910,10 +930,12 @@ public abstract partial class ApiClientBase
 
     /// <summary>
     /// Gets the upload ready to be completed again after its completion failed: sends the chunks that the service lacks, or waits before a retry. Throws
-    /// the failure if the completion can't be made again.
+    /// the failure if the completion can't be made again. The completion waits for its response meanwhile, until chunks are sent again.
     /// </summary>
     private async Task RecoverCompletionAsync(UploadRun run, Exception failure, CancellationToken cancellationToken)
     {
+        run.StartCompletionWait();
+
         if (failure is ConflictApiException { ErrorCode: UploadErrorCodes.Incomplete })
         {
             // An upload that was cancelled ends: no handler runs on it.
@@ -923,6 +945,11 @@ public abstract partial class ApiClientBase
             run.Retry.OnSuccess();
 
             var missing = await GetMissingChunksAsync(run, cancellationToken).ConfigureAwait(false);
+
+            // Chunks carry file content, whose written bytes the progress counts instead.
+            if (missing.Count > 0)
+                run.EndCompletionWait();
+
             run.Progress.SetAcknowledged(run.Source.Length - missing.Sum(i => (long)run.GetChunkLength(i)));
 
             if (run.Progress.ReportFailure is { } reportFailure)
@@ -949,7 +976,7 @@ public abstract partial class ApiClientBase
     {
         var status = await SendUploadRequestAsync(
             run,
-            () => SendForUploadJsonAsync(CreateRequest(HttpMethod.Get, run.UploadPath!), null, UploadJsonContext.Default.UploadStatus, cancellationToken),
+            () => SendForUploadJsonAsync(run, CreateRequest(HttpMethod.Get, run.UploadPath!), null, UploadJsonContext.Default.UploadStatus, cancellationToken),
             cancellationToken).ConfigureAwait(false);
 
         // A direct upload learns its chunk size from its status.
@@ -978,34 +1005,45 @@ public abstract partial class ApiClientBase
     }
 
     /// <summary>
-    /// Makes a request of the upload, again after each failure that can be retried.
+    /// Makes a request of the upload without file content, again after each failure that can be retried. The upload's progress reports that the request
+    /// waits for its response from the first attempt until one is answered or the request fails for good, through the waits between the attempts.
     /// </summary>
     private static async Task<T> SendUploadRequestAsync<T>(UploadRun run, Func<Task<T>> send, CancellationToken cancellationToken)
     {
-        for (int failedAttempts = 0; ;)
+        var wait = run.Progress.StartWait();
+
+        try
         {
-            try
+            for (int failedAttempts = 0; ;)
             {
-                var result = await send().ConfigureAwait(false);
-                run.Retry.OnSuccess();
+                try
+                {
+                    var result = await send().ConfigureAwait(false);
+                    run.Retry.OnSuccess();
 
-                return result;
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                if (run.Retry.GetRetryDelay(ex, ++failedAttempts) is not { } delay)
-                    throw;
+                    return result;
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    if (run.Retry.GetRetryDelay(ex, ++failedAttempts) is not { } delay)
+                        throw;
 
-                await run.Retry.DelayAsync(delay, cancellationToken).ConfigureAwait(false);
+                    await run.Retry.DelayAsync(delay, cancellationToken).ConfigureAwait(false);
+                }
             }
+        }
+        finally
+        {
+            wait.End();
         }
     }
 
     /// <summary>
-    /// Sends a request of the upload protocol and reads its response with the toolkit's type info of the protocol's contracts, within the request's
-    /// timeout (see <see cref="SetRequestTimeout(HttpRequestMessage, TimeSpan)"/>).
+    /// Sends a request of the upload protocol without file content and reads its response with the toolkit's type info of the protocol's contracts, within
+    /// the request's timeout (see <see cref="SetRequestTimeout(HttpRequestMessage, TimeSpan)"/>).
     /// </summary>
-    private async Task<T> SendForUploadJsonAsync<T>(HttpRequestMessage request, HttpContent? content, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
+    private async Task<T> SendForUploadJsonAsync<T>(
+        UploadRun run, HttpRequestMessage request, HttpContent? content, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         var timeout = GetRequestTimeout(request);
         using var timeoutSource = CreateTimeoutSource(timeout, cancellationToken);
@@ -1092,33 +1130,44 @@ public abstract partial class ApiClientBase
         string path = run.CancelPath;
         run.Retry.OnSuccess();
 
-        for (int failedAttempts = 0; ;)
+        // The upload's progress reports that the request waits for its response through the waits between its attempts.
+        var wait = run.Progress.StartWait();
+
+        try
         {
-            try
+            for (int failedAttempts = 0; ;)
             {
-                var request = CreateRequest(HttpMethod.Delete, path);
-                SetRequestTimeout(request, UploadAbortTimeout);
+                try
+                {
+                    var request = CreateRequest(HttpMethod.Delete, path);
+                    SetRequestTimeout(request, UploadAbortTimeout);
+                    SendWithoutIdempotencyKey(request);
 
-                var response = await SendAsync<HttpResponseMessage>(request, null, CancellationToken.None).ConfigureAwait(false);
-                var status = response.StatusCode;
-                DisposeResponse(response);
+                    var response = await SendAsync<HttpResponseMessage>(request, null, CancellationToken.None).ConfigureAwait(false);
+                    var status = response.StatusCode;
+                    DisposeResponse(response);
 
-                // Only 202 is specified for a handler that runs; any other success is read as one, so that the completion tells how the upload ended.
-                run.Retry.OnSuccess();
-                return status is not HttpStatusCode.NoContent;
-            }
-            catch (ConflictApiException ex) when (ex.ErrorCode is UploadErrorCodes.Finished)
-            {
-                run.Retry.OnSuccess();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                if (run.Retry.GetRetryDelay(ex, ++failedAttempts) is not { } delay)
-                    throw;
+                    // Only 202 is specified for a handler that runs; any other success is read as one, so that the completion tells how the upload ended.
+                    run.Retry.OnSuccess();
+                    return status is not HttpStatusCode.NoContent;
+                }
+                catch (ConflictApiException ex) when (ex.ErrorCode is UploadErrorCodes.Finished)
+                {
+                    run.Retry.OnSuccess();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    if (run.Retry.GetRetryDelay(ex, ++failedAttempts) is not { } delay)
+                        throw;
 
-                await run.Retry.DelayAsync(delay, CancellationToken.None).ConfigureAwait(false);
+                    await run.Retry.DelayAsync(delay, CancellationToken.None).ConfigureAwait(false);
+                }
             }
+        }
+        finally
+        {
+            wait.End();
         }
     }
 
@@ -1143,6 +1192,7 @@ public abstract partial class ApiClientBase
             using var timeout = new CancellationTokenSource(UploadAbortTimeout);
             var request = CreateRequest(HttpMethod.Delete, run.CancelPath);
             SetRequestTimeout(request, UploadAbortTimeout);
+            SendWithoutIdempotencyKey(request);
 
             await SendAsync(request, timeout.Token).ConfigureAwait(false);
         }
@@ -1208,6 +1258,8 @@ public abstract partial class ApiClientBase
     /// </summary>
     private sealed class UploadRun
     {
+        private UploadProgressTracker.ResponseWait? _completionWait;
+
         public UploadRun(
             string endpointPath, (string Name, object? Value)[] query, UploadSource source, UploadOptions options, UploadCancellation cancellation)
         {
@@ -1304,6 +1356,20 @@ public abstract partial class ApiClientBase
         /// Gets or sets how many completions the service answered with <see cref="UploadErrorCodes.Incomplete"/>.
         /// </summary>
         public int IncompleteCompletions { get; set; }
+
+        /// <summary>
+        /// Starts the wait of the completion for its response, unless it waits already.
+        /// </summary>
+        public void StartCompletionWait() => _completionWait ??= Progress.StartWait();
+
+        /// <summary>
+        /// Ends the wait of the completion for its response, if it waits.
+        /// </summary>
+        public void EndCompletionWait()
+        {
+            _completionWait?.End();
+            _completionWait = null;
+        }
 
         public int GetChunkLength(int index) => (int)Math.Min(ChunkSize, Source.Length - ((long)index * ChunkSize));
 

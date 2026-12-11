@@ -16,6 +16,7 @@ public sealed class ApiFailuresTests
         [new ServiceUnavailableApiException("Starting.")],
         [new ServiceUnavailableApiException("Full.") { ErrorCode = ApiErrorCodes.ShortLivedStoreFull }],
         [new ServiceUnavailableApiException("Starting.") { ErrorCode = ApiErrorCodes.CloudflareRangesUnavailable }],
+        [new ConflictApiException("Still running.") { ErrorCode = ApiErrorCodes.IdempotencyKeyInProgress }],
         [new ApiException(HttpStatusCode.BadGateway, "Bad gateway.")],
         [new ApiException(HttpStatusCode.GatewayTimeout, "Gateway timeout.")],
         [new ApiException((HttpStatusCode)520, "Unknown error.")],
@@ -32,6 +33,7 @@ public sealed class ApiFailuresTests
         [new UnauthorizedApiException("Sign in again.") { ErrorCode = ApiErrorCodes.SignInRequired }],
         [new ServerErrorApiException("Unexpected.")],
         [new TooManyRequestsApiException("Wait.") { RetryAfter = TimeSpan.FromSeconds(1) }],
+        [new ConflictApiException("Too large.") { ErrorCode = ApiErrorCodes.IdempotencyKeyAnswerTooLarge }],
         [new ApiException(HttpStatusCode.BadGateway, "The app's own error.") { ErrorCode = "upstream-failed" }],
         [new ApiException((HttpStatusCode)525, "SSL handshake failed.")],
     ];

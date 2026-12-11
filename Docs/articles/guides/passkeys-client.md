@@ -16,7 +16,7 @@ The client's passkey support is in these packages:
 | `Singulink.Net.Http.Api` | <xref:Singulink.Net.Http.Api.DataContracts.PasskeyAttachment> and <xref:Singulink.Net.Http.Api.DataContracts.PasskeyCeremony>. |
 
 > [!NOTE]
-> `Singulink.Net.Http.Api.Client.WinUI` is versioned apart from the others, and its major version follows Uno Platform's: 6.x supports Uno Platform 7 and 5.x supports Uno Platform 6.5+. Both work with the 5.x versions of the other packages.
+> `Singulink.Net.Http.Api.Client.WinUI` supports Uno Platform 7.
 
 The passkey types are in the `Singulink.Net.Http.Api.Client.Passkeys` namespace, and the loopback web authentication broker and <xref:Singulink.Net.Http.Api.Client.Pkce> are in `Singulink.Net.Http.Api.Client`. The service side, which runs the ceremonies and serves the passkey page, is in `Singulink.Net.Http.Api.Service.Passkeys`; see [Passkeys on the Service](passkeys.md).
 

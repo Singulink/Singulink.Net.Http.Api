@@ -5,11 +5,15 @@ using Security;
 namespace Singulink.Net.Http.Api.Client;
 
 /// <content>
-/// The iOS storage: keychain items that only this device can read, while it is unlocked. Their accessibility keeps backups from carrying them to other
-/// devices.
+/// The iOS storage: keychain items that only this device can read, once it has been unlocked since it was turned on. Their accessibility keeps backups
+/// from carrying them to other devices.
 /// </content>
 internal static partial class SessionTokenStoreNative
 {
+    // Readable and writable while the device is locked, as long as it has been unlocked since it was turned on, so that a session token that changes while
+    // the app runs on a locked device is still stored. Items that earlier versions added "when unlocked" move to it at their next write.
+    private const SecAccessible Accessibility = SecAccessible.AfterFirstUnlockThisDeviceOnly;
+
     private static bool IsSupportedCore => true;
 
     private static string? ReadCore(string name)
@@ -39,15 +43,16 @@ internal static partial class SessionTokenStoreNative
 
         var data = NSData.FromString(token, NSStringEncoding.UTF8);
 
-        // The item is changed in place, so that a write that fails (such as while the device is locked) keeps the token that was stored before.
-        var status = SecKeyChain.Update(CreateQuery(name), new SecRecord { ValueData = data });
+        // The item is changed in place, so that a write that fails leaves the item as it was. The update also sets the accessibility, which moves an item
+        // that an earlier version added.
+        var status = SecKeyChain.Update(CreateQuery(name), new SecRecord { ValueData = data, Accessible = Accessibility });
 
         if (status is SecStatusCode.ItemNotFound)
         {
             status = SecKeyChain.Add(new SecRecord(SecKind.GenericPassword) {
                 Service = StoreName,
                 Account = name,
-                Accessible = SecAccessible.WhenUnlockedThisDeviceOnly,
+                Accessible = Accessibility,
                 ValueData = data,
             });
         }

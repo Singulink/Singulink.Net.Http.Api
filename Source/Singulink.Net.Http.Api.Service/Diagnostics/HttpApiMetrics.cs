@@ -25,6 +25,7 @@ internal sealed class HttpApiMetrics
     public const string PolicyTag = "httpapi.rate_limiting.policy";
     public const string RateLimitReasonTag = "httpapi.rate_limiting.reason";
     public const string TokenTypeTag = "httpapi.session.token_type";
+    public const string IdempotencyReasonTag = "httpapi.idempotency.reason";
 
     // The store tag of the store registered without a key.
     public const string DefaultStoreKey = "default";
@@ -44,6 +45,10 @@ internal sealed class HttpApiMetrics
     private readonly Histogram<double> _cleanupDuration;
     private readonly Counter<long> _rateLimitRejections;
     private readonly Counter<long> _hubConnectionsEnded;
+    private readonly Counter<long> _idempotencyReplays;
+    private readonly Counter<long> _idempotencyWaits;
+    private readonly Counter<long> _idempotencyRejections;
+    private readonly Counter<long> _idempotencyUnprotected;
 
     private IUploadsMetricsSource? _uploads;
 
@@ -63,6 +68,11 @@ internal sealed class HttpApiMetrics
             () => ObserveStores(s => s.RefusedWrites),
             "{write}",
             "Writes that a memory short-lived store refused because it was full.");
+        meter.CreateObservableCounter(
+            "httpapi.short_lived_store.evictions",
+            () => ObserveStores(s => s.EvictedEntries),
+            "{entry}",
+            "Entries that a memory short-lived store removed before they expired to make room for new ones.");
 
         meter.CreateObservableUpDownCounter(
             "httpapi.upload.running_handlers", () => ObserveUploads(u => u.RunningHandlers), "{upload}", "Upload handlers running in this process.");
@@ -101,6 +111,17 @@ internal sealed class HttpApiMetrics
             "httpapi.session.hub_connections", ObserveTrackers, "{connection}", "Hub connections with a session that this server tracks.");
         _hubConnectionsEnded = meter.CreateCounter<long>(
             "httpapi.session.hub_connections_ended", "{connection}", "Hub connections ended by a recheck because their session ended.");
+
+        _idempotencyReplays = meter.CreateCounter<long>(
+            "httpapi.idempotency.replays", "{request}", "Requests answered with the remembered answer of the first request with their idempotency key.");
+        _idempotencyWaits = meter.CreateCounter<long>(
+            "httpapi.idempotency.waits", "{request}", "Requests that waited for the first request with their idempotency key to finish.");
+        _idempotencyRejections = meter.CreateCounter<long>(
+            "httpapi.idempotency.rejections", "{request}", "Requests with an idempotency key that were refused, by reason.");
+        _idempotencyUnprotected = meter.CreateCounter<long>(
+            "httpapi.idempotency.unprotected",
+            "{request}",
+            "Requests with an idempotency key that ran, or whose answer was not remembered, because the short-lived store or the requester failed.");
     }
 
     /// <summary>
@@ -178,7 +199,19 @@ internal sealed class HttpApiMetrics
 
     public void HubConnectionEnded(string tokenType) => _hubConnectionsEnded.Add(1, new KeyValuePair<string, object?>(TokenTypeTag, tokenType));
 
-    private List<Measurement<long>> ObserveStores(Func<MemoryShortLivedStore, long> read)
+    public void IdempotencyReplayed() => _idempotencyReplays.Add(1);
+
+    public void IdempotencyWaited() => _idempotencyWaits.Add(1);
+
+    /// <summary>
+    /// Counts a request with an idempotency key that was refused: <c>mismatch</c>, <c>in_progress</c> or <c>answer_too_large</c>.
+    /// </summary>
+    public void IdempotencyRejected(string reason) => _idempotencyRejections.Add(1, new KeyValuePair<string, object?>(IdempotencyReasonTag, reason));
+
+    public void IdempotencyUnprotected() => _idempotencyUnprotected.Add(1);
+
+    // A store with no value for the instrument, such as the evictions of a store that refuses writes when it is full, is not reported.
+    private List<Measurement<long>> ObserveStores(Func<MemoryShortLivedStore, long?> read)
     {
         List<Measurement<long>> measurements = [];
 
@@ -189,8 +222,8 @@ internal sealed class HttpApiMetrics
 
             foreach (var (key, reference) in _stores)
             {
-                if (reference.TryGetTarget(out var store))
-                    measurements.Add(new(read(store), new KeyValuePair<string, object?>(StoreKeyTag, key)));
+                if (reference.TryGetTarget(out var store) && read(store) is { } value)
+                    measurements.Add(new(value, new KeyValuePair<string, object?>(StoreKeyTag, key)));
             }
         }
 

@@ -1,4 +1,3 @@
-using System.Buffers;
 using Singulink.IO;
 #if WINDOWS
 using System.Reflection;
@@ -10,21 +9,24 @@ namespace Singulink.Net.Http.Api.Client;
 
 /// <summary>
 /// Keeps the token of a persistent session between app launches, for the session token and the session token changed callback of an API client: on
-/// Android in the app's password vault, which encrypts it with an Android Keystore key; on iOS in a keychain item that only this device can read, while it
-/// is unlocked; on Uno Platform desktop in the app's local settings, encrypted for the Windows user with DPAPI on Windows and unencrypted on Linux and
-/// macOS; and in Windows App SDK apps, packaged or not, in a file encrypted for the Windows user with DPAPI, by default in a folder named after the app's
-/// entry assembly in the user's local application data folder (see <see cref="FolderPath"/>). WebAssembly apps keep no token, since the browser holds the
-/// session cookie: <see cref="Read"/> returns <see langword="null"/> and <see cref="Write(string?)"/> does nothing.
+/// Android in the app's password vault, which encrypts it with an Android Keystore key; on iOS in a keychain item that only this device can read, once it
+/// has been unlocked since it was turned on; on Uno Platform desktop in the app's local settings, encrypted for the Windows user with DPAPI on Windows and
+/// unencrypted on Linux and macOS; and in Windows App SDK apps, packaged or not, in a file encrypted for the Windows user with DPAPI, by default in a folder
+/// named after the app's entry assembly in the user's local application data folder (see <see cref="FolderPath"/>). WebAssembly apps keep no token, since
+/// the browser holds the session cookie: <see cref="Read"/> returns <see langword="null"/> and <see cref="Write(string?)"/> does nothing.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Reading and writing are best effort: a token that can't be read or written, such as in a keychain while the device is locked, is reported to the
-/// error handler instead of throwing, so that the session goes on in memory. A stored token that can't be decrypted, such as one that a backup carried to
-/// another device or Windows user, reads as <see langword="null"/>. It is removed then, except on Android, where it stays until the next write.
+/// Reading and writing are best effort: a token that can't be read or written, such as in a keychain before the device is first unlocked after it is
+/// turned on, is reported to the error handler instead of throwing, so that the session goes on in memory. A stored token that can't be decrypted, such as
+/// one that a backup carried to another device or Windows user, reads as <see langword="null"/>. It is removed then, except on Android, where it stays
+/// until the next write.
 /// </para>
 /// <para>
-/// A write that fails keeps the token that was stored before: on iOS the stored item is changed in place, and elsewhere the stored token is replaced as a
-/// whole. On Android before version 6.0, the password vault can't be used, so reads and writes fail and no token is stored.
+/// A write that fails leaves the token that was stored before it: on iOS the stored item is changed in place, and elsewhere the stored token is replaced
+/// as a whole. If the service refreshed the session in the meantime, that token is of an older generation, so when the app presents it at its next
+/// launch, the service ends the session as one whose cookie was stolen, unless a later write succeeded first. On Android before version 6.0, the password
+/// vault can't be used, so reads and writes fail and no token is stored.
 /// </para>
 /// <para>
 /// On iOS and Android, a token that an earlier version kept in the app's local settings under <see cref="Name"/>, unencrypted, is moved into the keychain
@@ -34,16 +36,6 @@ namespace Singulink.Net.Http.Api.Client;
 public sealed class SessionTokenStore
 {
     private const string DefaultName = "SessionToken";
-
-    // The characters that Windows doesn't allow in file names, on every platform (Path.GetInvalidFileNameChars depends on the platform).
-    private static readonly SearchValues<char> InvalidNameChars = SearchValues.Create([.. Enumerable.Range(0, 32).Select(c => (char)c), .. "\"*/:<>?\\|"]);
-
-    // The names that Windows reserves for devices, also with an extension.
-    private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase) {
-        "CON", "PRN", "AUX", "NUL",
-        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "COM¹", "COM²", "COM³",
-        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "LPT¹", "LPT²", "LPT³",
-    };
 
     private readonly Action<Exception>? _errorHandler;
 
@@ -59,12 +51,10 @@ public sealed class SessionTokenStore
     /// </summary>
     /// <param name="name">The name that the token is stored under: the user name in the password vault on Android, which compares names ignoring case,
     /// the account of the keychain item on iOS, the key in the local settings on Uno Platform desktop, and the name of the file in Windows App SDK apps, with
-    /// a <c>.dat</c> extension. On every platform, it must be a valid file name on Windows: without control characters or any of
-    /// <c>\ / : * ? " &lt; &gt; |</c>, and not a name that Windows reserves for a device, such as <c>CON</c> or <c>NUL</c>. Default is
-    /// <c>"SessionToken"</c>.</param>
+    /// a <c>.dat</c> extension, so there it must be a valid file name. Default is <c>"SessionToken"</c>.</param>
     /// <param name="errorHandler">A callback that receives the exceptions of reads and writes that failed. Default is <see langword="null"/>, which ignores
     /// them.</param>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is empty or not a valid file name on Windows.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, or in Windows App SDK apps, not a valid file name.</exception>
     public SessionTokenStore(string name = DefaultName, Action<Exception>? errorHandler = null)
 #if !__WASM__ && !WINDOWS
         : this(name, errorHandler, () => ApplicationData.Current.LocalSettings.Values, PlatformSessionTokenStorage.Create(name))
@@ -83,7 +73,7 @@ public sealed class SessionTokenStore
     internal SessionTokenStore(string name, Action<Exception>? errorHandler, Func<IDictionary<string, object>> getSettings,
         ISessionTokenStorage? platformStorage = null)
     {
-        EnsureValidName(name);
+        ArgumentException.ThrowIfNullOrEmpty(name);
 
         Name = name;
         _errorHandler = errorHandler;
@@ -92,7 +82,12 @@ public sealed class SessionTokenStore
     }
 #else
     {
-        EnsureValidName(name);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+
+#if WINDOWS
+        if (!PathFormat.Current.IsValidEntryName(name + ".dat", PathOptions.NoUnfriendlyNames))
+            throw new ArgumentException($"The name '{name}' is not a valid file name.", nameof(name));
+#endif
 
         Name = name;
         _errorHandler = errorHandler;
@@ -148,18 +143,6 @@ public sealed class SessionTokenStore
         }
     }
 
-    private static void EnsureValidName(string name)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-
-        if (name.AsSpan().ContainsAny(InvalidNameChars))
-            throw new ArgumentException($"The name '{name}' has a character that Windows doesn't allow in file names.", nameof(name));
-
-        // Windows reserves a device name followed by an extension too, such as "NUL.dat", and ignores spaces before the extension.
-        if (ReservedNames.Contains(name.Split('.')[0].TrimEnd(' ')))
-            throw new ArgumentException($"The name '{name}' is a name that Windows reserves for a device.", nameof(name));
-    }
-
 #if __WASM__
     private string? ReadCore() => null;
 
@@ -176,7 +159,7 @@ public sealed class SessionTokenStore
         var folder = FolderPath ?? DirectoryPath.GetSpecialFolder(Environment.SpecialFolder.LocalApplicationData).CombineDirectory(
             Assembly.GetEntryAssembly()?.GetName().Name ?? AppDomain.CurrentDomain.FriendlyName, PathOptions.None);
 
-        return folder.CombineFile(Name + ".dat", PathOptions.None);
+        return folder.CombineFile(Name + ".dat", PathOptions.NoUnfriendlyNames);
     }
 #else
     private string? ReadCore()

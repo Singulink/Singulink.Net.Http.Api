@@ -635,6 +635,52 @@ public sealed class MemoryShortLivedStoreTests : ShortLivedStoreTests
     }
 
     [TestMethod]
+    public async Task EvictingStore_RemovesTheOldestWrittenEntries_ToBeAtMost90PercentFull()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        var store = CreateStore(SmallMaxSize, loggerFactory.CreateLogger<MemoryShortLivedStore>(), MemoryShortLivedStoreFullMode.EvictOldest);
+        await FillAsync(store);
+
+        // Writing an entry again makes it the newest, and a counter is an entry like a value.
+        await store.SetAsync("test:0", "value", Lifetime);
+        await store.RemoveAsync("test:6");
+        (await store.IncrementAsync("test:c", 1, Lifetime)).ShouldBe(1);
+
+        // 7 entries of 142 bytes take up 994; the 8th needs room for 900 - 142 = 758 bytes, which is 5 entries.
+        (await store.TryAddAsync("test:x", "value", Lifetime)).ShouldBeTrue();
+
+        (await store.GetAsync("test:1")).ShouldBeNull();
+        (await store.GetAsync("test:2")).ShouldBeNull();
+
+        foreach (string key in (string[])["test:3", "test:4", "test:5", "test:0", "test:x"])
+            (await store.GetAsync(key)).ShouldNotBeNull();
+
+        (await store.GetAsync("test:c")).ShouldBe("1");
+
+        var usage = await store.GetUsageAsync();
+        (usage.EvictedEntries, usage.LastEvictionUtc, usage.RefusedWrites).ShouldBe((2L, Clock.GetUtcNow(), 0L));
+
+        var warning = logs.Entries.ShouldHaveSingleItem();
+        warning.Level.ShouldBe(LogLevel.Warning);
+        warning.Message.ShouldStartWith("The short-lived store is full: it removed its 2 oldest entries to stay within the 1000 bytes allowed");
+    }
+
+    [TestMethod]
+    public async Task EvictingStore_RemovesExpiredEntriesFirst_AndStillRefusesAValueLargerThanItself()
+    {
+        var store = CreateStore(SmallMaxSize, whenFull: MemoryShortLivedStoreFullMode.EvictOldest);
+        await FillAsync(store, 2, TimeSpan.FromSeconds(30));
+        await FillAsync(store, EntriesThatFit, start: 2);
+        Clock.Advance(TimeSpan.FromSeconds(30));
+
+        (await store.TryAddAsync("test:x", "value", Lifetime)).ShouldBeTrue();
+        (await store.GetUsageAsync()).EvictedEntries.ShouldBe(0);
+
+        await Should.ThrowAsync<ServiceUnavailableApiException>(async () => await store.TryAddAsync("test:big", new string('x', 500), Lifetime));
+    }
+
+    [TestMethod]
     public void FullStore_UnderConcurrency_KeepsWithinItsSize()
     {
         var store = CreateStore(100_000);
@@ -676,6 +722,7 @@ public sealed class MemoryShortLivedStoreTests : ShortLivedStoreTests
 
         Should.Throw<ArgumentOutOfRangeException>(() => options.MaxSize = 0);
         Should.Throw<ArgumentOutOfRangeException>(() => options.MaxSize = -1);
+        Should.Throw<ArgumentOutOfRangeException>(() => options.WhenFull = (MemoryShortLivedStoreFullMode)2);
     }
 
     [TestMethod]
@@ -707,15 +754,16 @@ public sealed class MemoryShortLivedStoreTests : ShortLivedStoreTests
 
     protected override IShortLivedStore CreateStore() => new MemoryShortLivedStore(Clock);
 
-    private MemoryShortLivedStore CreateStore(long maxSize, ILogger<MemoryShortLivedStore>? logger = null)
+    private MemoryShortLivedStore CreateStore(
+        long maxSize, ILogger<MemoryShortLivedStore>? logger = null, MemoryShortLivedStoreFullMode whenFull = MemoryShortLivedStoreFullMode.Refuse)
     {
-        var options = Options.Create(new MemoryShortLivedStoreOptions { MaxSize = maxSize });
+        var options = Options.Create(new MemoryShortLivedStoreOptions { MaxSize = maxSize, WhenFull = whenFull });
         return new MemoryShortLivedStore(Clock, options, logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<MemoryShortLivedStore>.Instance);
     }
 
-    private static async Task FillAsync(IShortLivedStore store, int count = EntriesThatFit, TimeSpan? lifetime = null)
+    private static async Task FillAsync(IShortLivedStore store, int count = EntriesThatFit, TimeSpan? lifetime = null, int start = 0)
     {
-        for (int i = 0; i < count; i++)
+        for (int i = start; i < count; i++)
             (await store.TryAddAsync($"test:{i}", "value", lifetime ?? Lifetime)).ShouldBeTrue();
     }
 

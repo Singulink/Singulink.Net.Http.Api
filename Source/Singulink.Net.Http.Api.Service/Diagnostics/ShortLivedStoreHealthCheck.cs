@@ -42,6 +42,7 @@ internal sealed class ShortLivedStoreHealthCheck(IShortLivedStore store, TimePro
         AddIfKnown(data, Data.UsedBytes, usage.UsedBytes);
         AddIfKnown(data, Data.MaxBytes, usage.MaxBytes);
         AddIfKnown(data, Data.RefusedWrites, usage.RefusedWrites);
+        AddIfKnown(data, Data.EvictedEntries, usage.EvictedEntries);
 
         if (usage.LastRefusedWriteUtc is { } lastRefused)
         {
@@ -52,7 +53,11 @@ internal sealed class ShortLivedStoreHealthCheck(IShortLivedStore store, TimePro
                 return HealthCheckResult.Degraded("The short-lived store is full and refuses writes.", data: data);
         }
 
-        if (usage is not { UsedBytes: { } used, MaxBytes: { } max and > 0 })
+        // A store that makes room for new entries by removing its oldest ones works as it is meant to when it is full, so its evictions are only data, and
+        // it is near full whenever it has been full, which alone says nothing.
+        AddIfKnown(data, Data.LastEviction, usage.LastEvictionUtc);
+
+        if (usage.EvictedEntries is not null || usage is not { UsedBytes: { } used, MaxBytes: { } max and > 0 })
             return HealthCheckResult.Healthy("The short-lived store can be read.", data);
 
         if (used > max * FullRatio)

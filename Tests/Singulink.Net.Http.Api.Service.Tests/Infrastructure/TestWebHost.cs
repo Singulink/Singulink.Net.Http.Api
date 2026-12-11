@@ -54,12 +54,14 @@ public sealed class TestWebHost : IAsyncDisposable
     /// <param name="configureServices">Optional additional service registrations.</param>
     /// <param name="kestrel">Whether the application runs on Kestrel on a port of the loopback address, for tests of what a connection does, rather than on
     /// the test server.</param>
+    /// <param name="use">Adds middleware after <c>UseApiResponseHandling</c>, as an app places middleware such as CORS after it.</param>
     public static async Task<TestWebHost> StartAsync(
         Action<WebApplication> map,
         IApiExceptionHandler? exceptionHandler = null,
         bool development = false,
         Action<IServiceCollection>? configureServices = null,
-        bool kestrel = false)
+        bool kestrel = false,
+        Action<WebApplication>? use = null)
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions {
             EnvironmentName = development ? Environments.Development : Environments.Production,
@@ -89,6 +91,7 @@ public sealed class TestWebHost : IAsyncDisposable
         var app = builder.Build();
         map(app);
         app.UseApiResponseHandling();
+        use?.Invoke(app);
 
         await app.StartAsync();
         return new TestWebHost(app, logs, kestrel);

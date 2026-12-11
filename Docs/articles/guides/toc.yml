@@ -21,6 +21,9 @@
   - name: Keeping State Between Requests
     href: short-lived-store.md
 
+  - name: Making Requests Safe to Repeat
+    href: idempotency-keys.md
+
 - name: Signing Users In
   items:
   - name: Sign-In Codes and Device Linking

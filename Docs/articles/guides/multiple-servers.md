@@ -2,7 +2,7 @@
 
 # Running Multiple Servers
 
-This guide covers running a service on several servers behind a load balancer, where each request can reach a different server: the session key ring that all servers must share, the short-lived store that keeps sign-in state, rate limit counts and the counts of open uploads, the storage of chunked uploads, and the state that stays on each server.
+This guide covers running a service on several servers behind a load balancer, where each request can reach a different server: the session key ring that all servers must share, the short-lived store that keeps sign-in state, rate limit counts, the counts of open uploads and the answers of idempotency keys, the storage of chunked uploads, and the state that stays on each server.
 
 ### What servers share
 
@@ -11,7 +11,7 @@ A service built with the toolkit keeps very little state between requests, and a
 | State | What it holds | Shared |
 | --- | --- | --- |
 | **The Data Protection key ring** | The keys that session tokens are encrypted and signed with, through ASP.NET Core Data Protection. | Every server must use the same keys to read the tokens the others issue (see [Sharing the Key Ring](#sharing-the-key-ring)). |
-| **The short-lived stores** | Sign-in codes, device links, passkey ceremonies, rate limit counts and the counts of open chunked uploads, in an <xref:Singulink.Net.Http.Api.Service.IShortLivedStore> that each feature resolves with a key of its own. | With stores that all servers share, any server can finish what another started (see [Short-Lived Store](#short-lived-store)). |
+| **The short-lived stores** | Sign-in codes, device links, passkey ceremonies, rate limit counts, the counts of open chunked uploads and the answers of idempotency keys, in an <xref:Singulink.Net.Http.Api.Service.IShortLivedStore> that each feature resolves with a key of its own. | With stores that all servers share, any server can finish what another started (see [Short-Lived Store](#short-lived-store)). |
 | **The upload store** | The uploads of services with [chunked uploads](uploads.md), in a directory or a store of their own. | With a directory or store that all servers share, any server can take any request of an upload (see [Uploads](#uploads)). |
 
 Sessions themselves live in your session store (see [Implementing Sessions](session-handling.md)), which is usually your database and therefore shared already.
@@ -52,6 +52,7 @@ Each feature of the toolkit resolves its store as a keyed service, with a key of
 | <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.SignIn> | Sign-in codes, device links and passkey ceremonies. |
 | <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.RateLimiting> | The per-client rate limits. |
 | <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.Uploads> | Chunked uploads: the uploads short-lived store, which keeps the counts of open uploads and the cancellations of uploads. |
+| <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys> | Idempotency keys: the claims and answers of write requests. |
 
 A store registered without a key, as above, is every feature's store, and the store of the app's own values. With the default memory store, each key has a memory store of its own instead, so that one feature can't take the memory of another (see [Memory store's size](short-lived-store.md#memory-stores-size)). A store registered for a key takes the place of that key's store, and one registered for `KeyedService.AnyKey` takes the place of every key's:
 
@@ -72,6 +73,7 @@ Each key's store can be shared or process-local (see <xref:Singulink.Net.Http.Ap
 | Sign-in | One server. A warning is logged when the app starts if another store, or the upload store, is shared: sign-in codes, device links and passkey ceremonies started on one server are not found on another. | Any server finishes what another started. |
 | Rate limiting | Each server counts its own requests, so a client gets the limit on each server. | A client's limit holds across all servers. |
 | Uploads | Each server counts its own open uploads. The app fails to start if the upload store is shared (see [Uploads](#uploads)). | The counts and cancellations of uploads are seen by all servers. |
+| Idempotency keys | Each server remembers the answers of the requests it ran, so a request that reaches another server runs again. | Any server gives the answer of a request that another server ran. |
 
 A shared store doesn't prove that there are several servers: there may be one server whose stores move to Redis one at a time. So a process-local store of sign-in next to shared ones only gets a warning. The app's own store, registered without a key, isn't checked.
 
@@ -240,6 +242,10 @@ A process-local directory is locked while the app runs, so the app fails to star
 ## Rate Limits
 
 The per-client rate limits count requests in the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.RateLimiting>, so with a shared store a client's limit holds across all servers, and requests to limited endpoints fail if the store cannot be reached. With a process-local store, each server limits on its own. See [Several Servers](rate-limiting.md#several-servers) for how the limits behave on several servers.
+
+## Idempotency Keys
+
+[Idempotency keys](idempotency-keys.md) keep the claims and answers of write requests in the store of <xref:Singulink.Net.Http.Api.Service.ShortLivedStoreKeys.IdempotencyKeys>. With a shared store, a request that arrives again gets the first one's answer whichever server ran it. A server that stops while it runs a request leaves its claim in a shared store until the claim expires, and until then the requests with its key fail with `idempotency-key-in-progress` after their wait (see [Several Servers](idempotency-keys.md#several-servers)).
 
 ## What Stays on Each Server
 

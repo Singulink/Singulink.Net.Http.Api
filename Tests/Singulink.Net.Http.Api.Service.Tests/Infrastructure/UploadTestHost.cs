@@ -75,6 +75,7 @@ public sealed class UploadTestHost : IAsyncDisposable
     /// <see cref="DirectoryUploadStoreOptions.SharingMode"/>) if the short-lived store is, such as a <see cref="DeclaredSharedShortLivedStore"/>. Otherwise it
     /// is process-local. A store that <paramref name="configureServices"/> registers takes the directory store's place, and a call of
     /// <see cref="ServiceCollectionExtensions.AddDirectoryUploadStore"/> there configures the directory store after these values.</param>
+    /// <param name="use">Adds middleware after <c>UseApiResponseHandling</c>, as an app places middleware such as CORS after it.</param>
     public static async Task<UploadTestHost> StartAsync(
         Action<WebApplication> map,
         Action<ChunkedUploadOptions>? configure = null,
@@ -86,7 +87,8 @@ public sealed class UploadTestHost : IAsyncDisposable
         TimeProvider? timeProvider = null,
         bool kestrel = false,
         bool backgroundCleanup = false,
-        IShortLivedStore? shortLivedStore = null)
+        IShortLivedStore? shortLivedStore = null,
+        Action<WebApplication>? use = null)
     {
         bool ownsDirectory = directory is null;
         directory ??= CreateDirectoryPath();
@@ -137,7 +139,8 @@ public sealed class UploadTestHost : IAsyncDisposable
                 if (!backgroundCleanup)
                     services.Remove(services.Single(s => s.ImplementationType == typeof(ChunkedUploadCleanup)));
             },
-            kestrel: kestrel);
+            kestrel: kestrel,
+            use: use);
 
         return new UploadTestHost(web, directory, ownsDirectory, clock);
     }

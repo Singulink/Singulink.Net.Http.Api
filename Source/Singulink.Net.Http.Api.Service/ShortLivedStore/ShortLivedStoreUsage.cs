@@ -37,4 +37,19 @@ public sealed class ShortLivedStoreUsage
     /// Gets when the store last refused a write because it was full, or <see langword="null"/> if it hasn't or can't tell.
     /// </summary>
     public DateTimeOffset? LastRefusedWriteUtc { get; init; }
+
+    /// <summary>
+    /// Gets the number of entries that the store removed before they expired to make room for new ones, since it was created, or <see langword="null"/> if
+    /// the store doesn't remove entries to make room or doesn't report it.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="MemoryShortLivedStore"/> removes entries to make room when its <see cref="MemoryShortLivedStoreOptions.WhenFull"/> is
+    /// <see cref="MemoryShortLivedStoreFullMode.EvictOldest"/>.
+    /// </remarks>
+    public long? EvictedEntries { get; init; }
+
+    /// <summary>
+    /// Gets when the store last removed entries to make room for new ones, or <see langword="null"/> if it hasn't or can't tell.
+    /// </summary>
+    public DateTimeOffset? LastEvictionUtc { get; init; }
 }

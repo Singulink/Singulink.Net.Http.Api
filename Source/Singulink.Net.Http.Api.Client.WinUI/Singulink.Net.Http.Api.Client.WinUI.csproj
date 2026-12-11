@@ -6,9 +6,6 @@
     <OutputType>Library</OutputType>
     <RootNamespace>Singulink.Net.Http.Api.Client</RootNamespace>
 
-    <!-- Versioned apart from the other packages: its major version follows Uno Platform's (5.x is for Uno Platform 6, 6.x for Uno Platform 7). -->
-    <Version>6.0.0</Version>
-
     <!-- Packs content files (passkeys.js) in Uno's library layout, so apps deploy them with their other library assets. -->
     <GenerateLibraryLayout>true</GenerateLibraryLayout>
 

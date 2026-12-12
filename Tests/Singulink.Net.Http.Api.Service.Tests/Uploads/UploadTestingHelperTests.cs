@@ -68,6 +68,31 @@ public sealed class UploadTestingHelperTests
     }
 
     [TestMethod]
+    public async Task TestUploadedFile_MovedToAnotherVolume_IsCopied_AndKeptAfterDispose()
+    {
+        string destination = Path.Combine(TestPaths.GetOtherVolumeTempPath(), "httpapi-moved-" + Guid.NewGuid().ToString("N"));
+        byte[] content = UploadTestHost.CreateFile(10);
+
+        try
+        {
+            using (var file = TestUploadedFile.Create(content, "a.txt"))
+            {
+                var original = file.File.ShouldNotBeNull();
+                await file.MoveToAsync(TestPaths.ToFile(destination));
+
+                file.File.ShouldNotBeNull().PathDisplay.ShouldBe(destination);
+                original.Exists.ShouldBeFalse();
+            }
+
+            (await File.ReadAllBytesAsync(destination)).ShouldBe(content);
+        }
+        finally
+        {
+            File.Delete(destination);
+        }
+    }
+
+    [TestMethod]
     public async Task FaultInjectionHandler_FailBeforeSending_DoesNotReachService()
     {
         int hits = 0;

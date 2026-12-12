@@ -159,50 +159,6 @@ internal sealed partial class DirectoryUploadStore
         }
     }
 
-    /// <summary>
-    /// Gets the mount point of the file system that a full path is on: the longest of the root directories of the system's drives that the path is in, or
-    /// the root of the path if it is in none of them.
-    /// </summary>
-    internal static string GetMountPoint(string fullPath, IEnumerable<string> driveRoots)
-    {
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        string? mountPoint = null;
-
-        foreach (string root in driveRoots)
-        {
-            string prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
-            bool isInRoot = root.Length > 0 &&
-                (fullPath.StartsWith(prefix, comparison) || fullPath.Equals(Path.TrimEndingDirectorySeparator(root), comparison));
-
-            if (isInRoot && (mountPoint is null || root.Length > mountPoint.Length))
-                mountPoint = root;
-        }
-
-        return mountPoint ?? Path.GetPathRoot(fullPath) ?? string.Empty;
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether two paths are on the same file system, by the mount points of the system's drives (see
-    /// <see cref="GetMountPoint"/>).
-    /// </summary>
-    internal static bool IsOnSameFileSystem(IAbsolutePath path, IAbsolutePath otherPath)
-    {
-        string[] driveRoots;
-
-        try
-        {
-            driveRoots = Environment.GetLogicalDrives();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            driveRoots = [];
-        }
-
-        // The paths are compared in their display form, which is the form of the mount points.
-        string mountPoint = GetMountPoint(path.PathDisplay, driveRoots);
-        return string.Equals(mountPoint, GetMountPoint(otherPath.PathDisplay, driveRoots), StringComparison.Ordinal);
-    }
-
     private static IAbsoluteDirectoryPath[] GetDirectories(IAbsoluteDirectoryPath directory)
     {
         try
@@ -464,25 +420,16 @@ internal sealed partial class DirectoryUploadStore
     /// <summary>
     /// Creates an empty file that must not exist yet, in one step that fails if the file exists (see <see cref="TryCreateFileAsync"/>).
     /// </summary>
-    /// <returns><see langword="true"/> if the file was created, or <see langword="false"/> if it exists.</returns>
-    private static async Task<bool> TryCreateEmptyFileAsync(IAbsoluteFilePath file)
+    /// <returns><see langword="true"/> if the file was created, or <see langword="false"/> if it exists, also while its deletion is pending.</returns>
+    /// <exception cref="DirectoryNotFoundException">The directory of the file does not exist, or is being removed.</exception>
+    private static bool TryCreateEmptyFile(IAbsoluteFilePath file)
     {
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                file.OpenStream(FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete).Dispose();
-                return true;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && ex is not DirectoryNotFoundException &&
-                IsCreationRaced(file, attempt))
-            {
-                if (Exists(file))
-                    return false;
+        var created = file.TryCreateNew();
 
-                await Task.Delay(ReadAgainDelay);
-            }
-        }
+        if (created.Status is FileCreateStatus.DirectoryNotFound)
+            created.ThrowIfFailed();
+
+        return created.Status is FileCreateStatus.Created;
     }
 
     /// <summary>
@@ -568,21 +515,34 @@ internal sealed partial class DirectoryUploadStore
     }
 
     /// <summary>
-    /// Deletes a file, again after a short wait while another process has it open for a moment, such as a virus scanner. Throws if it cannot.
+    /// Runs an operation on files that returns its outcome, again after a short wait while the outcome is that another process has a file open for a
+    /// moment, such as a virus scanner.
     /// </summary>
-    private static Task DeleteFileAsync(IAbsoluteFilePath file, CancellationToken cancellationToken)
+    /// <returns>The outcome of the last attempt.</returns>
+    private static async Task<T> RetryWhileInUseAsync<T>(Func<T> operation, Func<T, bool> isInUse, CancellationToken cancellationToken)
     {
-        return RetryAsync(
-            () => {
-                try
-                {
-                    file.Delete();
-                }
-                catch (DirectoryNotFoundException)
-                {
-                }
-            },
-            cancellationToken);
+        for (int attempt = 1; ; attempt++)
+        {
+            var result = operation();
+
+            if (attempt == Attempts || !isInUse(result))
+                return result;
+
+            await Task.Delay(RetryDelay, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a file, again after a short wait while another process has it open for a moment, such as a virus scanner, or while its name stays until its
+    /// deletion completes. Throws if it cannot.
+    /// </summary>
+    private static async Task DeleteFileAsync(IAbsoluteFilePath file, CancellationToken cancellationToken)
+    {
+        var deleted = await RetryWhileInUseAsync(
+            file.TryDelete, r => r.Status is FileDeleteStatus.InUse or FileDeleteStatus.DeletePending, cancellationToken);
+
+        if (deleted.Status is FileDeleteStatus.InUse or FileDeleteStatus.DeletePending)
+            deleted.ThrowIfFailed();
     }
 
     /// <summary>

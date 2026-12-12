@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Singulink.IO;
 
@@ -169,8 +168,8 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
             return UploadCreationResult.Exists;
 
         // The upload is made in a directory of its own and then moved to its name, which only one creation can do, so that it is complete once it exists. The
-        // move fails if the name exists: Windows refuses it, and on Unix rename(2) only replaces an empty directory, which the new one never is. The one gap
-        // is on Unix, a removal of an earlier upload with the ID that has just emptied its directory.
+        // move fails if the name exists, also as an empty directory, such as one that a removal of an earlier upload with the ID has just emptied. A file
+        // system that can't refuse the name as part of the move, such as NFS, has it checked before the move instead, and such a directory is replaced.
         var newDirectory = userDirectory.CombineDirectory($"{upload.Id}.{CreateId()}{NewDirectoryExtension}", PathOptions.None);
 
         try
@@ -219,27 +218,17 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
                 cancellationToken);
 
             // On Windows, a directory that holds a file that another process has open for a moment, such as a virus scanner, cannot be moved.
-            bool exists = false;
+            var moved = await RetryWhileInUseAsync(
+                () => newDirectory.TryMoveToExclusive(directory), r => r.Status is DirectoryMoveStatus.SourceInUse, cancellationToken);
 
-            await RetryAsync(
-                () => {
-                    try
-                    {
-                        Directory.Move(newDirectory.PathExport, directory.PathExport);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && directory.Exists)
-                    {
-                        // Another creation of the upload moved its directory first, or the directory of an earlier upload with the ID is being removed.
-                        exists = true;
-                    }
-                },
-                cancellationToken);
-
-            if (exists)
+            // Another creation of the upload moved its directory first, or the directory of an earlier upload with the ID is being removed.
+            if (moved.Status is DirectoryMoveStatus.DestinationExists)
             {
                 TryDeleteDirectory(newDirectory);
                 return UploadCreationResult.Exists;
             }
+
+            moved.ThrowIfFailed();
         }
         catch
         {
@@ -254,7 +243,7 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
         {
             try
             {
-                await TryCreateEmptyFileAsync(directory.CombineFile(DeletedFileName, PathOptions.None));
+                TryCreateEmptyFile(directory.CombineFile(DeletedFileName, PathOptions.None));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -319,12 +308,12 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
             // its directory. The others remove it all the same. The record is checked before the marker is created: the others remove the record only once
             // they have failed to create the marker, so they can't remove it before the one that created the marker checks it.
             bool hadRecord = Exists(recordFile);
-            bool isMarked = await TryCreateEmptyFileAsync(directory.CombineFile(DeletedFileName, PathOptions.None));
+            bool isMarked = TryCreateEmptyFile(directory.CombineFile(DeletedFileName, PathOptions.None));
             isDeleted = hadRecord && isMarked && !Exists(directory.CombineFile(FinishedFileName, PathOptions.None));
         }
         catch (DirectoryNotFoundException)
         {
-            // The upload has finished, or another deletion removed it.
+            // The upload has finished, or another deletion removed it, and its directory is gone or its removal is pending.
             isRemoving = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && !Exists(recordFile))
@@ -545,32 +534,20 @@ internal sealed partial class DirectoryUploadStore : IUploadStore, IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // A file on the same file system is renamed, and one on another is copied, which can be cancelled, where a move would copy it synchronously.
-            if (IsOnSameFileSystem(destination, _file))
-            {
-                // On Windows, a file that another process has open for a moment, such as a virus scanner, cannot be renamed.
-                IOException? exists = null;
+            // On Windows, a file that another process has open for a moment, such as a virus scanner, cannot be renamed.
+            var moved = await RetryWhileInUseAsync(
+                () => _file.TryMoveToExclusive(destination), r => r.Status is FileMoveStatus.SourceInUse, cancellationToken);
 
-                await RetryAsync(
-                    () => {
-                        try
-                        {
-                            _file.MoveTo(destination, overwrite: false);
-                        }
-                        catch (IOException ex) when (destination.Exists)
-                        {
-                            exists = ex;
-                        }
-                    },
-                    cancellationToken);
-
-                if (exists is not null)
-                    ExceptionDispatchInfo.Throw(exists);
-            }
-            else
+            // A file that can only be moved by copying, such as to another volume, is copied here, which can be cancelled, where a move would copy it
+            // synchronously.
+            if (moved.Status is FileMoveStatus.RequiresCopy)
             {
                 await base.MoveToAsync(destination, cancellationToken);
                 TryDeleteFile(_file);
+            }
+            else
+            {
+                moved.ThrowIfFailed();
             }
 
             _file = destination;

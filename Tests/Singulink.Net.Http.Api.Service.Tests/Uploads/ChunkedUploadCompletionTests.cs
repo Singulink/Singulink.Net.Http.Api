@@ -712,27 +712,28 @@ public sealed class ChunkedUploadCompletionTests
     }
 
     [TestMethod]
-    public void UploadedFile_MoveToAnotherFileSystem_IsFoundByTheMountPoints()
+    public async Task UploadedFile_MovedToAnotherVolume_IsCopied_AndKept()
     {
-        // A move on the same file system renames the file, and a move to another, which File.Move would copy synchronously, copies it asynchronously.
-        if (OperatingSystem.IsWindows())
-        {
-            string[] roots = [@"C:\", @"D:\", @"\\server\share\"];
+        string destination = Path.Combine(TestPaths.GetOtherVolumeTempPath(), "httpapi-moved-" + Guid.NewGuid().ToString("N"));
+        byte[] file = UploadTestHost.CreateFile(1000);
 
-            DirectoryUploadStore.GetMountPoint(@"C:\data\uploads\data", roots).ShouldBe(@"C:\");
-            DirectoryUploadStore.GetMountPoint(@"c:\files\a.bin", roots).ShouldBe(@"C:\");
-            DirectoryUploadStore.GetMountPoint(@"D:\files\a.bin", roots).ShouldBe(@"D:\");
-            DirectoryUploadStore.GetMountPoint(@"\\other\share\a.bin", roots).ShouldBe(@"\\other\share");
+        try
+        {
+            await using var host = await UploadTestHost.StartAsync(app => app.MapChunkedUpload(Pattern, async (UploadedFile uploaded) => {
+                var original = uploaded.File!;
+                await uploaded.MoveToAsync(TestPaths.ToFile(destination));
+
+                return new Note($"{uploaded.File!.PathDisplay} {original.Exists}");
+            }));
+
+            var (_, lines) = await host.UploadAsync(file);
+
+            lines[0].ShouldBe(JsonSerializer.Serialize(new { item = new Note($"{destination} False") }, UploadTestHost.JsonOptions));
+            UploadTestHost.Hash(await File.ReadAllBytesAsync(destination)).ShouldBe(UploadTestHost.Hash(file));
         }
-        else
+        finally
         {
-            string[] roots = ["/", "/mnt/uploads", "/mnt/uploads-old/"];
-
-            DirectoryUploadStore.GetMountPoint("/mnt/uploads/user/upload/data", roots).ShouldBe("/mnt/uploads");
-            DirectoryUploadStore.GetMountPoint("/mnt/uploads", roots).ShouldBe("/mnt/uploads");
-            DirectoryUploadStore.GetMountPoint("/mnt/uploads-old/data", roots).ShouldBe("/mnt/uploads-old/");
-            DirectoryUploadStore.GetMountPoint("/mnt/uploadsx/data", roots).ShouldBe("/");
-            DirectoryUploadStore.GetMountPoint("/var/data/a.bin", roots).ShouldBe("/");
+            File.Delete(destination);
         }
     }
 

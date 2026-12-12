@@ -116,24 +116,26 @@ internal sealed class TemporaryFileContent : UploadContent
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // As with the directory store: a file on the same file system is renamed, and one on another is copied, which can be cancelled.
-        if (!DirectoryUploadStore.IsOnSameFileSystem(destination, File!))
+        // As with the directory store: the file is renamed, and a file that can only be moved by copying, such as to another volume, is copied, which can
+        // be cancelled.
+        lock (_lock)
         {
-            await base.MoveToAsync(destination, cancellationToken);
+            var moved = _file.TryMoveToExclusive(destination);
 
-            lock (_lock)
+            if (moved.Status is not FileMoveStatus.RequiresCopy)
             {
-                _file.Delete();
+                moved.ThrowIfFailed();
                 _file = destination;
                 _isMoved = true;
+                return;
             }
-
-            return;
         }
+
+        await base.MoveToAsync(destination, cancellationToken);
 
         lock (_lock)
         {
-            _file.MoveTo(destination, overwrite: false);
+            _file.Delete();
             _file = destination;
             _isMoved = true;
         }

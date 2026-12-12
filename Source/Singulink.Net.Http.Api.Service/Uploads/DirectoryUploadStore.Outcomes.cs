@@ -189,7 +189,11 @@ internal sealed partial class DirectoryUploadStore
 
                 try
                 {
-                    await RetryAsync(() => MoveUnlessExists(temporaryFile, file), cancellationToken);
+                    var moved = await RetryWhileInUseAsync(
+                        () => temporaryFile.TryMoveToExclusive(file), r => r.Status is FileMoveStatus.SourceInUse, cancellationToken);
+
+                    if (moved.Status is not FileMoveStatus.DestinationExists)
+                        moved.ThrowIfFailed();
                 }
                 finally
                 {
@@ -202,17 +206,6 @@ internal sealed partial class DirectoryUploadStore
             catch (DirectoryNotFoundException) when (attempt < Attempts)
             {
                 // The cleanup removed the directory of the outcomes while it was empty.
-            }
-        }
-
-        static void MoveUnlessExists(IAbsoluteFilePath temporaryFile, IAbsoluteFilePath file)
-        {
-            try
-            {
-                temporaryFile.MoveTo(file, overwrite: false);
-            }
-            catch (IOException) when (Exists(file))
-            {
             }
         }
     }

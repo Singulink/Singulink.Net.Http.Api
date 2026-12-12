@@ -1,5 +1,13 @@
 # Singulink.Net.Http.Api Version History
 
+## Version 7.0.1
+
+- Fixed: on Linux and macOS, with the directory store, an upload created with the ID of one that was still being removed, such as one that was cancelled a moment ago, could be lost: its file and record were deleted along with the earlier one
+- Fixed: when the destination was on another volume reached through a symbolic link, or on Windows through a junction or a folder the volume is mounted in, `UploadedFile.MoveToAsync` with the directory store or a `TestUploadedFile` copied the file while holding a thread until the copy was done, and couldn't be cancelled
+- Fixed: the device of a session (`SessionContext.Device`, `GetClientDevice`, `SessionRecord.Device`) from Samsung Internet, Amazon Silk, DuckDuckGo or the Facebook or Instagram app named Chrome or was the whole `User-Agent` header instead of that browser or app; a stored session takes the new name at its next refresh
+
+Requires Singulink.IO.FileSystem 3.5 or later. Service apps also need MyCSharp.HttpUserAgentParser 4.0.1 or later, `Client.WinUI` apps outside the browser System.Security.Cryptography.ProtectedData 11.0.1 or later, and apps on the .NET Standard 2.0 build, such as .NET Framework apps, System.Text.Json, System.Net.Http.Json, Microsoft.Bcl.AsyncInterfaces and Microsoft.Bcl.TimeProvider 11.0.1 or later.
+
 ## Version 7.0
 
 Write requests can now be made safe to repeat with idempotency keys: each write request carries a key, and a request that arrives again with the same key gets the first one's response without the endpoint running again. See [Making Requests Safe to Repeat](https://www.singulink.com/Docs/Singulink.Net.Http.Api/articles/guides/idempotency-keys.html).

@@ -62,6 +62,31 @@ public sealed class DeviceLinkWaiterTests
     }
 
     [TestMethod]
+    public async Task Delegates_RunInTheCallersContext()
+    {
+        using var context = new SingleThreadSynchronizationContext();
+        var waiter = CreateWaiter();
+        var calls = new List<(string Delegate, bool InContext)>();
+        int checks = 0;
+
+        void Record(string name) => calls.Add((name, SynchronizationContext.Current == context));
+
+        await context.RunAsync(() => waiter.WaitForApprovalAsync(
+            async (_, _) => {
+                Record("check");
+                int check = ++checks;
+
+                // The check completes on another thread, as a request does.
+                await Task.Delay(1, TestContext.CancellationToken).ConfigureAwait(false);
+                return check is 1 ? throw new HttpRequestException() : new DeviceLinkStatus("sign-in-code");
+            },
+            reachable => Record(reachable ? "reachable" : "unreachable"),
+            TestContext.CancellationToken)).WithTimeoutAsync();
+
+        calls.ShouldBe([("check", true), ("unreachable", true), ("check", true), ("reachable", true)]);
+    }
+
+    [TestMethod]
     public async Task TransientFailureAfterLifetime_IsThrown()
     {
         var time = new ManualTimeProvider();

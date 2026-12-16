@@ -86,7 +86,8 @@ public sealed class DeviceLinkWaiter
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     /// <remarks>
     /// A check that fails for a reason that may not last is made again, unless the link's lifetime has passed, in which case its exception is thrown. Other
-    /// exceptions of a check are thrown as they are.
+    /// exceptions of a check are thrown as they are. The delegates are called in the caller's synchronization context
+    /// (such as a UI thread).
     /// </remarks>
     public async Task<string> WaitForApprovalAsync(
         Func<CheckDeviceLinkCommand, CancellationToken, Task<DeviceLinkStatus>> checkStatus,
@@ -96,18 +97,19 @@ public sealed class DeviceLinkWaiter
         var command = new CheckDeviceLinkCommand(Link.Id, Link.PollSecret);
         bool reachable = true;
 
+        // ConfigureAwait(true): the delegates are called in the caller's context.
         while (true)
         {
 #if NET
-            await Task.Delay(PollInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(PollInterval, _timeProvider, cancellationToken).ConfigureAwait(true);
 #else
-            await _timeProvider.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
+            await _timeProvider.Delay(PollInterval, cancellationToken).ConfigureAwait(true);
 #endif
             DeviceLinkStatus status;
 
             try
             {
-                status = await checkStatus(command, cancellationToken).ConfigureAwait(false);
+                status = await checkStatus(command, cancellationToken).ConfigureAwait(true);
             }
             catch (Exception ex) when (ApiFailures.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
             {

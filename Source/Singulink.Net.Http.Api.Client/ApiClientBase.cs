@@ -447,7 +447,7 @@ public abstract partial class ApiClientBase
     /// <para>
     /// It is called on the client that created the session: the client without a parent, whose child clients share its session. It runs after the session
     /// token changed callback, as part of the request or call that ended the session, even if the callback throws, and an exception that it throws
-    /// propagates to that request or call.
+    /// propagates to that request or call. It can run on a thread pool thread rather than in the caller's synchronization context (such as a UI thread).
     /// </para>
     /// </remarks>
     protected virtual void OnSessionEnded()

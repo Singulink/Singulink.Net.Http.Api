@@ -86,7 +86,8 @@ public sealed class DeviceLinkWaiter
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     /// <remarks>
     /// A check that fails for a reason that may not last is made again, unless the link's lifetime has passed, in which case its exception is thrown. Other
-    /// exceptions of a check are thrown as they are.
+    /// exceptions of a check are thrown as they are. The delegates can run on a thread pool thread rather than in the caller's
+    /// synchronization context (such as a UI thread).
     /// </remarks>
     public async Task<string> WaitForApprovalAsync(
         Func<CheckDeviceLinkCommand, CancellationToken, Task<DeviceLinkStatus>> checkStatus,

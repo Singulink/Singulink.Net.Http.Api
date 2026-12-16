@@ -1,5 +1,9 @@
 # Singulink.Net.Http.Api Version History
 
+## Version 7.0.2
+
+- Fixed: `PasskeyCeremonyPrefetch.RunAsync` could call its delegates on a thread pool thread instead of in the caller's synchronization context, so a native app's passkey prompt could fail because it wasn't shown from the UI thread
+
 ## Version 7.0.1
 
 - Fixed: on Linux and macOS, with the directory store, an upload created with the ID of one that was still being removed, such as one that was cancelled a moment ago, could be lost: its file and record were deleted along with the earlier one

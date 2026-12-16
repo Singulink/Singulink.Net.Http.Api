@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Singulink.Net.Http.Api.DataContracts;
 
 namespace Singulink.Net.Http.Api.Client.Passkeys;
@@ -246,6 +247,65 @@ public sealed class PasskeyCeremonyPrefetchTests
 
         prompts.ShouldBe(2);
         prefetch.ResentCredential.ShouldBeFalse();
+    }
+
+    [TestMethod]
+    public async Task Delegates_RunInTheCallersContext_WhenTheirTasksCompleteOnAnotherThread()
+    {
+        using var context = new SingleThreadSynchronizationContext();
+        var ceremony = new PasskeyCeremony("ceremony", """{"challenge":"x"}""", TimeSpan.FromMinutes(5));
+        TaskCompletionSource<PasskeyCeremony>[] begins = [new(), new()];
+        var prompt = new TaskCompletionSource<PasskeyCredential>();
+        var finish = new TaskCompletionSource<string>();
+        using var calls = new BlockingCollection<(string Delegate, bool InContext)>();
+        int begun = 0;
+
+        void Record(string name) => calls.Add((name, SynchronizationContext.Current == context));
+
+        var prefetch = new PasskeyCeremonyPrefetch<PasskeyCeremony>(
+            _ => {
+                Record("begin");
+                return begins[begun++].Task;
+            },
+            c => {
+                Record("getCeremony");
+                return c;
+            });
+
+        var run = context.RunAsync(() => {
+            prefetch.Prefetch();
+
+            return prefetch.RunAsync(
+                (_, _) => {
+                    Record("prompt");
+                    return prompt.Task;
+                },
+                (_, _, _) => {
+                    Record("finish");
+                    return finish.Task;
+                });
+        });
+
+        // Each task completes on the test's thread once the context has run the code that waits for it. The background begin fails, so the try begins
+        // the ceremony again.
+        await WaitForCallAsync("begin");
+        begins[0].SetException(new HttpRequestException());
+        await WaitForCallAsync("begin");
+        begins[1].SetResult(ceremony);
+        await WaitForCallAsync("getCeremony");
+        await WaitForCallAsync("prompt");
+        prompt.SetResult(Credential);
+        await WaitForCallAsync("finish");
+        finish.SetResult("finished");
+
+        (await run.WithTimeoutAsync()).ShouldBe("finished");
+
+        async Task WaitForCallAsync(string name)
+        {
+            calls.TryTake(out var call, TimeSpan.FromSeconds(20)).ShouldBeTrue();
+            call.ShouldBe((name, true));
+            await context.RunAsync(() => Task.FromResult(true)).WithTimeoutAsync();
+        }
     }
 
     private static Task<PasskeyCredential> Prompt(string options, CancellationToken cancellationToken) => Task.FromResult(Credential);

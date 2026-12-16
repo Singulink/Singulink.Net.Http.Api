@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
@@ -2189,32 +2188,6 @@ public sealed class StayConnectedTests
             int attempt = Interlocked.Increment(ref _attempts);
             return ValueTask.FromException<ConnectionContext>(errors[Math.Min(attempt, errors.Length) - 1]);
         }
-    }
-
-    /// <summary>
-    /// A synchronization context that runs the callbacks posted to it, one at a time, on a thread of its own.
-    /// </summary>
-    private sealed class SingleThreadSynchronizationContext : SynchronizationContext, IDisposable
-    {
-        private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];
-
-        public SingleThreadSynchronizationContext()
-        {
-            var thread = new Thread(() => {
-                SetSynchronizationContext(this);
-
-                foreach (var (callback, state) in _queue.GetConsumingEnumerable())
-                    callback(state);
-            }) { IsBackground = true };
-
-            thread.Start();
-        }
-
-        public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
-
-        public override void Send(SendOrPostCallback d, object? state) => throw new NotSupportedException();
-
-        public void Dispose() => _queue.CompleteAdding();
     }
 
     /// <summary>

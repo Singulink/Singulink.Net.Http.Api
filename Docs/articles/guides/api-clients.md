@@ -236,6 +236,8 @@ protected override void OnSessionEnded()
 }
 ```
 
+The method can run on a thread pool thread rather than in the caller's synchronization context (such as a UI thread).
+
 #### Signing out
 
 <xref:Singulink.Net.Http.Api.Client.ApiClientBase.ClearSessionToken*> drops the token and calls the callback with `null` without a request to the service, so a sign-out can end the session on the device whether or not its request succeeded. The service checks the user ID precondition of a sign-out only when the request has one, so the root client, which has none, can sign out:

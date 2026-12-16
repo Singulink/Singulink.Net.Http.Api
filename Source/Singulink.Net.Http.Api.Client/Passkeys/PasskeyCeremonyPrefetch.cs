@@ -18,11 +18,13 @@ namespace Singulink.Net.Http.Api.Client.Passkeys;
 /// from when it was received.
 /// </para>
 /// <para>
-/// Its members are not thread safe: a UI runs one try at a time.
+/// Its members are not thread safe: a UI runs one try at a time. They call the delegates in the caller's synchronization context
+/// (such as a UI thread).
 /// </para>
 /// </remarks>
 public sealed class PasskeyCeremonyPrefetch<TCeremony>
 {
+    // ConfigureAwait(true) where a delegate call or a state change follows: the delegates run, and the state changes, in the caller's context.
     private readonly Func<CancellationToken, Task<TCeremony>> _begin;
     private readonly Func<TCeremony, PasskeyCeremony> _getCeremony;
     private readonly TimeProvider _timeProvider;
@@ -115,11 +117,11 @@ public sealed class PasskeyCeremonyPrefetch<TCeremony>
         }
         else
         {
-            ceremony = await GetCeremonyAsync(cancellationToken).ConfigureAwait(false);
+            ceremony = await GetCeremonyAsync(cancellationToken).ConfigureAwait(true);
 
             try
             {
-                credential = await prompt(ceremony.OptionsJson, cancellationToken).ConfigureAwait(false);
+                credential = await prompt(ceremony.OptionsJson, cancellationToken).ConfigureAwait(true);
             }
             finally
             {
@@ -135,7 +137,7 @@ public sealed class PasskeyCeremonyPrefetch<TCeremony>
 
         try
         {
-            return await finish(ceremony.Value, credential, cancellationToken).ConfigureAwait(false);
+            return await finish(ceremony.Value, credential, cancellationToken).ConfigureAwait(true);
         }
         catch (Exception ex) when (ApiFailures.IsTransient(ex) || (ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
@@ -174,10 +176,10 @@ public sealed class PasskeyCeremonyPrefetch<TCeremony>
     /// </summary>
     private async Task<BegunCeremony> GetCeremonyAsync(CancellationToken cancellationToken)
     {
-        if (_ceremony is { } begun && await begun.WaitAsync(cancellationToken).ConfigureAwait(false) is { } ceremony && !IsExpired(ceremony))
+        if (_ceremony is { } begun && await begun.WaitAsync(cancellationToken).ConfigureAwait(true) is { } ceremony && !IsExpired(ceremony))
             return ceremony;
 
-        var newCeremony = await BeginAsync(cancellationToken).ConfigureAwait(false);
+        var newCeremony = await BeginAsync(cancellationToken).ConfigureAwait(true);
         _ceremony = Task.FromResult<BegunCeremony?>(newCeremony);
 
         return newCeremony;
@@ -185,7 +187,7 @@ public sealed class PasskeyCeremonyPrefetch<TCeremony>
 
     private async Task<BegunCeremony> BeginAsync(CancellationToken cancellationToken)
     {
-        var value = await _begin(cancellationToken).ConfigureAwait(false);
+        var value = await _begin(cancellationToken).ConfigureAwait(true);
         var ceremony = _getCeremony(value);
 
         // The service counts the lifetime from before it sent the ceremony, and the credential has to reach it in time.

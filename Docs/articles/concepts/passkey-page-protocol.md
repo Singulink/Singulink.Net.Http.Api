@@ -1,5 +1,3 @@
-<div class="article">
-
 # Passkey Page Protocol
 
 This article specifies how a native app opens the passkey page and what the page returns, how sign-ins are bound to the app that began them, and the exports of `passkeys.js`. [Passkeys on the Service](../guides/passkeys.md#passkey-page) shows how to map the page.
@@ -78,5 +76,3 @@ These articles cover the related topics in more depth:
 
 - [Passkeys on the Service](../guides/passkeys.md) - The ceremonies and mapping the passkey page.
 - [Passkeys in Client Apps](../guides/passkeys-client.md) - The client side of the passkey page.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Streaming Responses
 
 Endpoints that return <xref:System.Collections.Generic.IAsyncEnumerable`1> are converted into streaming responses that deliver each item as soon as it is produced, keep the connection alive while waiting, and propagate errors to the client. This guide covers writing such endpoints and consuming them.
@@ -92,5 +90,3 @@ Continue with these related articles:
 - [Streaming Response Format](../concepts/streaming-format.md) - The JSON Lines record format on the wire.
 - [Reporting and Catching Errors](exception-handling.md) - How errors are mapped before and after the stream starts.
 - [Receiving Uploads](uploads.md) - Upload handlers, whose results and progress are streamed in the same format.
-
-</div>

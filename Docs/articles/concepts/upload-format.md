@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upload Format
 
 This article specifies the requests and responses of chunked uploads, so that clients built without the toolkit can upload files to an upload endpoint, and so that the behavior that the toolkit's client relies on is explicit.
@@ -227,5 +225,3 @@ These articles cover the related topics in more depth:
 - [Receiving Uploads](../guides/uploads.md) - Upload endpoints on the service.
 - [Uploading From Client Apps](../guides/uploads-client.md) - Sending files with the toolkit's client.
 - [Streaming Response Format](streaming-format.md) - The records of the completion's response.
-
-</div>

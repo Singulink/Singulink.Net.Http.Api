@@ -1,5 +1,3 @@
-<div class="article">
-
 # Passkeys on the Service
 
 This guide covers passkey (WebAuthn) sign-in with the `Singulink.Net.Http.Api.Service.Passkeys` package: setting it up, storing passkeys, writing the ceremony endpoints, and the passkey page that native apps use to run passkeys in the system browser.
@@ -378,5 +376,3 @@ Continue with these related articles:
 - [Implementing Sessions](session-handling.md) - Signing users in once their passkey is verified.
 - [Building API Clients](api-clients.md) - Calling the ceremony endpoints from clients.
 - [Reporting and Catching Errors](exception-handling.md) - How ceremony errors reach clients.
-
-</div>

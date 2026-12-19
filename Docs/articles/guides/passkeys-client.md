@@ -1,5 +1,3 @@
-<div class="article">
-
 # Passkeys in Client Apps
 
 <xref:Singulink.Net.Http.Api.Client.Passkeys.PasskeyAuthenticator> runs passkey (WebAuthn) operations in WinUI 3 and Uno Platform apps: signing in, confirming the signed-in user and creating passkeys. This guide covers how it works on each platform, setting it up, the three operations, error handling and the setup each platform needs.
@@ -356,5 +354,3 @@ Continue with these related articles:
 
 - [Passkeys on the Service](passkeys.md) - The service side: ceremonies, passkey storage and the passkey page.
 - [Building API Clients](api-clients.md) - The API client that posts the credentials.
-
-</div>

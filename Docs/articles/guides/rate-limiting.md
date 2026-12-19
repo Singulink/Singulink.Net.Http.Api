@@ -1,5 +1,3 @@
-<div class="article">
-
 # Rate Limiting
 
 This guide covers limiting how often each client can call a service: adding per-client limits to endpoints or the whole service, exempting clients by address, and reporting rejected requests in the toolkit's error format.
@@ -221,5 +219,3 @@ Continue with these related articles:
 - [Health Checks and Metrics](diagnostics.md) - The health check and metrics of the limits, and their statistics.
 - [Error Response Format](../concepts/error-format.md) - How errors are encoded on the wire.
 - [Rate limiting middleware in ASP.NET Core](https://learn.microsoft.com/aspnet/core/performance/rate-limit) - The underlying framework feature.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Keeping State Between Requests
 
 This guide covers the short-lived store, which keeps state between the requests of a flow: the toolkit's own, such as sign-in codes, and the app's, such as a setup ticket.
@@ -127,5 +125,3 @@ These articles cover the related topics in more depth:
 
 - [Running Multiple Servers](multiple-servers.md#short-lived-store) - Sharing the store between servers.
 - [Sign-In Codes and Device Linking](sign-in-codes.md) - The sign-in flows that keep their state in the store.
-
-</div>

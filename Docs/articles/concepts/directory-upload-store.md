@@ -1,5 +1,3 @@
-<div class="article">
-
 # Directory Upload Store
 
 This article states how the directory store keeps uploads in a directory on a local disk or a share. [Receiving Uploads](../guides/uploads.md#choosing-a-store) shows how to register it.
@@ -191,5 +189,3 @@ These articles cover the related topics in more depth:
 
 - [Receiving Uploads](../guides/uploads.md) - Upload endpoints and the stores they use.
 - [Running Multiple Servers](../guides/multiple-servers.md#uploads) - Sharing uploads between servers.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Trimming and Native AOT
 
 The packages are annotated for trimming and Native AOT. APIs that use reflection-based serialization or runtime code generation carry `RequiresUnreferencedCode` and `RequiresDynamicCode`, so in an app that is trimmed or published with Native AOT, the analyzers warn where the app calls them. The rest of the packages give no trim or AOT warnings. The app provides JSON type info for its own types, such as a source-generated serializer context.
@@ -79,5 +77,3 @@ Continue with these related articles:
 - [Implementing Sessions](session-handling.md) - Implementing the token and the session store, and retrieving the session in endpoints.
 - [Streaming Responses](streaming-responses.md) - Returning `IAsyncEnumerable<T>` from endpoints and consuming it on the client.
 - [Building API Clients](api-clients.md) - Serializer options, session persistence and platform behavior.
-
-</div>

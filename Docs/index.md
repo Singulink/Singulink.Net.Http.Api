@@ -1,5 +1,3 @@
-<div class="article">
-
 # Singulink HTTP API Toolkit
 
 **HTTP API Toolkit** is a set of client and service libraries for building and consuming HTTP APIs in .NET based on a consistent set of opinionated conventions. A service built with the toolkit and a client built with the toolkit agree on how sessions, errors, streamed results and SignalR hubs work, so application code deals with typed exceptions, typed hub contracts and plain `IAsyncEnumerable<T>` results instead of HTTP plumbing.
@@ -44,5 +42,3 @@ Here are some additional links to get you started:
 - [API Documentation](api/index.html) - Browse the fully documented API here.
 - [Chat on Discord](https://discord.gg/EkQhJFsBu6) - Have questions or want to discuss the library? This is the place for all Singulink project discussions.
 - [Github Repo](https://github.com/Singulink/Singulink.Net.Http.Api) - File issues, contribute pull requests or check out the code for yourself!
-
-</div>

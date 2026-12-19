@@ -1,5 +1,3 @@
-<div class="article">
-
 # Health Checks and Metrics
 
 This guide covers what a service built with the toolkit reports about its own state: ASP.NET Core health checks of the toolkit's features, which a status page, a load balancer or an orchestrator reads, and metrics through `System.Diagnostics.Metrics`, which OpenTelemetry, Prometheus, `dotnet-counters` and Application Insights collect.
@@ -184,5 +182,3 @@ With a shared store, requests on other servers since then are not included.
 - [Running Multiple Servers](multiple-servers.md) - The store samples, with their usage.
 - [Health checks in ASP.NET Core](https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks) - The underlying framework feature.
 - [ASP.NET Core metrics](https://learn.microsoft.com/aspnet/core/log-mon/metrics/metrics) - Collecting metrics.
-
-</div>

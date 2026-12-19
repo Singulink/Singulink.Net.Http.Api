@@ -1,5 +1,3 @@
-<div class="article">
-
 # Running Multiple Servers
 
 This guide covers running a service on several servers behind a load balancer, where each request can reach a different server. It covers what the servers must share (the session key ring, the short-lived stores and the storage of chunked uploads) and the state that stays on each server.
@@ -264,5 +262,3 @@ Continue with these related articles:
 - [Rate Limiting](rate-limiting.md) - Per-client limits.
 - [Receiving Uploads](uploads.md) - Upload endpoints and their storage.
 - [Implementing Sessions](session-handling.md) - Session tokens and the key ring.
-
-</div>

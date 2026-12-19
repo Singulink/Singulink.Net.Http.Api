@@ -1,5 +1,3 @@
-<div class="article">
-
 # How Sessions Work
 
 A session lives in two places, and most requests only look at one of them. This page explains what that means for your app: when a change to a session is seen, and how an endpoint sees it at once.
@@ -65,5 +63,3 @@ Every refresh moves the session to a new generation, and the new cookie carries 
 ## Further Reading
 
 [Session Lifecycle](../concepts/session-token-model.md) states every rule of refresh, rotation, the grace period and the end of a session. [Implementing Sessions](../guides/session-handling.md) shows how to write the token and the store.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # What the Toolkit Does
 
 The toolkit is a service library for ASP.NET Core and a client library for any .NET app that agree on how sessions, errors, streamed results and SignalR hubs work. Application code deals with typed exceptions, typed hub contracts and plain `IAsyncEnumerable<T>` results instead of HTTP plumbing.
@@ -122,5 +120,3 @@ Continue with these related articles:
 - [Getting Started](getting-started.md) - A minimal service and client that sign a user in.
 - [How Sessions Work](how-sessions-work.md) - The cookie, the store, and when a change is seen.
 - [Architecture and Conventions](../concepts/architecture.md) - How a request flows, and why the conventions look the way they do.
-
-</div>

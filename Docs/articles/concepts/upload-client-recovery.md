@@ -1,5 +1,3 @@
-<div class="article">
-
 # Client Retries and Recovery
 
 This article states which failures the toolkit's client retries during an upload, how long it waits, when a direct upload falls back to chunks, how a completion is recovered, and how the client cancels and aborts an upload. [Uploading From Client Apps](../guides/uploads-client.md) shows how to upload a file.
@@ -138,5 +136,3 @@ These articles cover the related topics in more depth:
 
 - [Uploading From Client Apps](../guides/uploads-client.md) - The upload methods, sources and options.
 - [Upload Format](upload-format.md) - The requests and responses of the protocol.
-
-</div>

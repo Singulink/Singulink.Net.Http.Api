@@ -1,5 +1,3 @@
-<div class="article">
-
 # Writing an Upload Store
 
 This guide covers writing an upload store of your own, which an app needs only when it keeps uploads elsewhere than in a directory, such as in an object store. An app that keeps them on a local disk or a share uses the directory store.
@@ -112,5 +110,3 @@ These articles cover the related topics in more depth:
 
 - [Receiving Uploads](uploads.md) - Upload endpoints and their handlers.
 - [Directory Upload Store](../concepts/directory-upload-store.md) - How the toolkit's store keeps the guarantees.
-
-</div>

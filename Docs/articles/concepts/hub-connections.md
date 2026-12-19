@@ -1,5 +1,3 @@
-<div class="article">
-
 # Hub Connections and Sessions
 
 This article states how the toolkit's hub connections are confirmed, which session cookie they use, how the service rechecks their sessions, and how they reconnect and wait for a new session. [SignalR Hubs](../guides/signalr-hubs.md) shows how to use them.
@@ -213,5 +211,3 @@ These articles cover the related topics in more depth:
 
 - [SignalR Hubs](../guides/signalr-hubs.md) - Declaring hub contracts and using connections.
 - [Sessions on the Device](client-sessions.md) - When the client ends the session on the device.
-
-</div>

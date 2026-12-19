@@ -1,5 +1,3 @@
-<div class="article">
-
 # Common Problems
 
 This page lists symptoms that services and clients built with the toolkit run into, each with its cause, the fix and the page that has the details.
@@ -98,5 +96,3 @@ See [Keeping the keys of the cookie](session-handling.md#keeping-the-keys-of-the
 **Cause:** the toolkit's client makes a completion again when the completion sends nothing for the client's completion idle timeout, 60 seconds by default. A ping interval of the handler that is longer than that leaves the completion silent for longer.
 
 **Fix:** keep the ping interval (<xref:Singulink.Net.Http.Api.Service.Uploads.ChunkedUploadOptions.CompletionPingInterval>, 10 seconds by default) well under the client's completion idle timeout (see [Pings](../concepts/upload-runs.md#pings)).
-
-</div>

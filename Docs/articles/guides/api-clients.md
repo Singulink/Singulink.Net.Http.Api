@@ -1,5 +1,3 @@
-<div class="article">
-
 # Building API Clients
 
 <xref:Singulink.Net.Http.Api.Client.ApiClientBase> is the base class for clients of services built with the toolkit. This guide covers constructing a client, defining request methods, request paths, session persistence, child clients with user ID preconditions, signing in and restoring a session, and platform behavior.
@@ -402,5 +400,3 @@ Continue with these related articles:
 - [Streaming Responses](streaming-responses.md) - Consuming streamed results.
 - [SignalR Hubs](signalr-hubs.md) - Adding hub connections to a client.
 - [Sessions on the Device](../concepts/client-sessions.md) - When the client takes a cookie and ends the session on the device.
-
-</div>

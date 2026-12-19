@@ -1,5 +1,3 @@
-<div class="article">
-
 # Sign-In Codes and Device Linking
 
 This guide covers the building blocks for sign-in flows that span several requests or devices: one-time sign-in codes bound to PKCE, device linking, and short codes that users type. The library provides the logic and the data contracts of the standard steps; your service keeps its own endpoints, its contracts for anything that carries its own data, its wording and its authorization rules.
@@ -266,5 +264,3 @@ Continue with these related articles:
 - [Passkeys on the Service](passkeys.md) - Signing in with a passkey, then with a sign-in code.
 - [Running Multiple Servers](multiple-servers.md) - Sharing the short-lived store between servers.
 - [Building API Clients](api-clients.md) - The client methods that call your sign-in endpoints.
-
-</div>

@@ -1,5 +1,3 @@
-<div class="article">
-
 # Reporting and Catching Errors
 
 Errors travel between service and client as typed exceptions. This guide covers throwing them on the service, mapping unexpected exceptions with a handler, and catching them on the client.
@@ -268,5 +266,3 @@ Continue with these related articles:
 - [Error Codes](../concepts/error-codes.md) - Every error code of the toolkit.
 - [Error Response Format](../concepts/error-format.md) - The wire format for regular, streaming and hub errors.
 - [Streaming Responses](streaming-responses.md) - How errors are reported after a stream has started.
-
-</div>

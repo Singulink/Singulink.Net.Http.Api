@@ -1,5 +1,3 @@
-<div class="article">
-
 # SignalR Hubs
 
 The toolkit adds strongly typed contracts, session integration and typed error reporting to SignalR hubs. This guide covers declaring a hub contract, using it on the server and the client, streaming, and authorizing connections.
@@ -235,5 +233,3 @@ Continue with these related articles:
 - [Implementing Sessions](session-handling.md) - The session the hub authorizes against.
 - [Hub Connections and Sessions](../concepts/hub-connections.md) - Confirmation, rechecks, reconnects and waiting for a new session in detail.
 - [Error Response Format](../concepts/error-format.md) - How hub errors are encoded.
-
-</div>

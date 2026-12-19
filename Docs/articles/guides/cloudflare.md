@@ -1,5 +1,3 @@
-<div class="article">
-
 # Running Behind Cloudflare
 
 This guide covers running a service behind Cloudflare with the `Singulink.Net.Http.Api.Service.Cloudflare` package: restoring the client's address and scheme, trusting Cloudflare's headers, and keeping Cloudflare's IP ranges up to date. It ends with the limits of Cloudflare's proxy that a service behind it meets.
@@ -288,5 +286,3 @@ Continue with these related articles:
 - [Rate Limiting](rate-limiting.md) - Per-client limits, which rely on the client's real address.
 - [Error Response Format](../concepts/error-format.md) - How errors, including the 503 response, are encoded on the wire.
 - [Architecture and Conventions](../concepts/architecture.md) - What each package contains.
-
-</div>

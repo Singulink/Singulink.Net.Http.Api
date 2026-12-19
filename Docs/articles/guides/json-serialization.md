@@ -1,5 +1,3 @@
-<div class="article">
-
 # JSON Serialization
 
 The toolkit configures JSON serializer options with the app's type info resolver and its null handling, on the service, in clients and in any other options instance. This guide covers what the null handling does, where each helper applies it, and the order the helpers depend on.
@@ -130,5 +128,3 @@ Continue with these related articles:
 - [Reporting and Catching Errors](exception-handling.md) - How requests that cannot be read are reported to the client.
 - [Building API Clients](api-clients.md) - Constructing a client and its serializer options.
 - [Trimming and Native AOT](trimming-and-aot.md) - The type info that trimmed and Native AOT apps provide.
-
-</div>

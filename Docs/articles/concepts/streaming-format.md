@@ -1,5 +1,3 @@
-<div class="article">
-
 # Streaming Response Format
 
 This article specifies the wire format used for endpoints that return <xref:System.Collections.Generic.IAsyncEnumerable`1>, so that other clients can consume it and so the guarantees the toolkit's reader relies on are explicit.
@@ -52,5 +50,3 @@ These articles cover the related topics in more depth:
 
 - [Streaming Responses](../guides/streaming-responses.md) - Writing and consuming streaming endpoints.
 - [Error Response Format](error-format.md) - How the error record relates to regular error responses.
-
-</div>

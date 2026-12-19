@@ -1,5 +1,3 @@
-<div class="article">
-
 # Error Codes
 
 This article lists the error codes of the errors that the toolkit reports itself, on the service and in the client. [Reporting and Catching Errors](../guides/exception-handling.md) shows how to throw and catch errors.
@@ -132,5 +130,3 @@ These articles cover the related topics in more depth:
 
 - [Reporting and Catching Errors](../guides/exception-handling.md) - Throwing, mapping and catching errors.
 - [Error Response Format](error-format.md) - Where the code is on the wire.
-
-</div>

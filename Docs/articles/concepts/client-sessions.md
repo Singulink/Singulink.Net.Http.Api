@@ -1,5 +1,3 @@
-<div class="article">
-
 # Sessions on the Device
 
 This article states when the toolkit's client takes the session cookie of a response, when it ends the session on the device, and how the tabs of a browser share a session. [Building API Clients](../guides/api-clients.md#session-persistence) shows how an app keeps its session.
@@ -123,5 +121,3 @@ These articles cover the related topics in more depth:
 - [Building API Clients](../guides/api-clients.md) - Keeping the session on the client.
 - [Session Lifecycle](session-token-model.md) - Refresh, rotation and the end of a session on the service.
 - [Hub Connections and Sessions](hub-connections.md) - How hub connections wait for a new session.
-
-</div>

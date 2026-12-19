@@ -1,5 +1,3 @@
-<div class="article">
-
 # Making Requests Safe to Repeat
 
 This guide covers idempotency keys, which make write requests safe to repeat, and how a client app retries an operation so that the service recognizes its requests as repeats.
@@ -308,5 +306,3 @@ These articles cover the related topics in more depth:
 - [Keeping State Between Requests](short-lived-store.md) - The short-lived store and the sizes of its memory stores.
 - [Running Multiple Servers](multiple-servers.md) - Sharing the store between servers.
 - [Error Codes](../concepts/error-codes.md#idempotency-key-codes) - The error codes of idempotency keys.
-
-</div>

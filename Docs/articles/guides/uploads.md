@@ -1,5 +1,3 @@
-<div class="article">
-
 # Receiving Uploads
 
 This guide covers receiving files in chunks on the service: mapping an upload endpoint with a validator and a handler, how the handler runs and reports its result, the limits of uploads, and where uploads are kept.
@@ -320,5 +318,3 @@ Continue with these related articles:
 - [How an Upload Runs](../concepts/upload-runs.md) - Claims, cancellation, outcomes and direct uploads in detail.
 - [Upload Limits, IDs and Expiry](../concepts/upload-limits.md) - The limits of uploads and how they are counted.
 - [Running Multiple Servers](multiple-servers.md#uploads) - Sharing uploads between servers.
-
-</div>

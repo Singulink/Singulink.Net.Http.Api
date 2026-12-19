@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upgrading to 4.0
 
 This guide covers upgrading an app from 3.x to 4.0. Session tokens and stores change the most; features new in 4.0, such as sign-in codes, passkeys, chunked uploads and rate limiting, have guides of their own.
@@ -104,5 +102,3 @@ Continue with these related articles:
 - [Implementing Sessions](../guides/session-handling.md) - The session token, the session store and signing in.
 - [Building API Clients](../guides/api-clients.md) - Paths, session persistence and child clients.
 - [JSON Serialization](../guides/json-serialization.md) - The null handling on the service and in clients.
-
-</div>

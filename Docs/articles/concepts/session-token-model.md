@@ -1,5 +1,3 @@
-<div class="article">
-
 # Session Lifecycle
 
 This article states the lifecycle of a session: how it is validated without a store lookup, when it is refreshed and rotated, how concurrent requests and reconnecting connections are tolerated, how stolen cookies are detected, and what happens when a session ends.
@@ -171,5 +169,3 @@ These articles cover the related topics in more depth:
 - [Implementing Sessions](../guides/session-handling.md) - Implementing the token, record and store.
 - [Sessions on the Device](client-sessions.md) - How the client keeps the cookie and ends the session on the device.
 - [Hub Connections and Sessions](hub-connections.md) - The sessions of SignalR connections.
-
-</div>

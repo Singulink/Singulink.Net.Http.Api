@@ -1,5 +1,3 @@
-<div class="article">
-
 # How an Upload Runs
 
 This article states how the handler of an upload runs: how it is started, cancelled and timed out, what its completions get, how errors and pings are sent, and the exact rules of direct uploads. [Receiving Uploads](../guides/uploads.md) shows how to write the handler.
@@ -162,5 +160,3 @@ These articles cover the related topics in more depth:
 
 - [Receiving Uploads](../guides/uploads.md) - Upload endpoints, validators and handlers.
 - [Upload Format](upload-format.md) - The requests and responses of the protocol.
-
-</div>

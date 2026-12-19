@@ -1,5 +1,3 @@
-<div class="article">
-
 # Error Response Format
 
 This article documents how errors are encoded on the wire for regular responses, streaming responses and SignalR hubs, so that clients built without the toolkit can interoperate and so the behavior of the toolkit's client is predictable.
@@ -144,5 +142,3 @@ These articles cover the related topics in more depth:
 
 - [Reporting and Catching Errors](../guides/exception-handling.md) - Throwing, mapping and catching errors.
 - [Streaming Response Format](streaming-format.md) - The other record types in a stream.
-
-</div>

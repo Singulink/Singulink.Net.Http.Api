@@ -1,5 +1,3 @@
-<div class="article">
-
 # Architecture and Conventions
 
 This article describes how the packages divide the work, how a request flows through the service and client, and the reasoning behind the conventions the toolkit imposes.
@@ -59,5 +57,3 @@ These articles cover the related topics in more depth:
 - [Getting Started](../start/getting-started.md) - A minimal service and client.
 - [Session Lifecycle](session-token-model.md) - The session lifecycle in detail.
 - [Error Response Format](error-format.md) and [Streaming Response Format](streaming-format.md) - The wire formats.
-
-</div>

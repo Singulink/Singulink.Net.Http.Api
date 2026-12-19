@@ -1,5 +1,3 @@
-<div class="article">
-
 # Testing Your Service and Client
 
 This guide gathers the toolkit's helpers for tests. Most are in the `Singulink.Net.Http.Api.Service.Testing` package, and the rest are in the client:
@@ -106,5 +104,3 @@ To turn the limits off for automated tests that make many requests from one addr
 ## Upload Stores
 
 <xref:Singulink.Net.Http.Api.Service.Testing.UploadStoreContract> checks that an upload store of the app's own keeps the guarantees that the service requires of a store (see [Checking a Store](upload-stores.md#checking-a-store)).
-
-</div>

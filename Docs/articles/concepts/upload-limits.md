@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upload Limits, IDs and Expiry
 
 This article states the limits of uploads, how the open uploads are counted, how upload IDs work, when uploads expire and the request size limits of the upload endpoints. [Receiving Uploads](../guides/uploads.md#limits-and-expiry) has the options.
@@ -171,5 +169,3 @@ These articles cover the related topics in more depth:
 
 - [Receiving Uploads](../guides/uploads.md) - Upload endpoints and their options.
 - [Upload Format](upload-format.md) - The requests and responses of the protocol.
-
-</div>

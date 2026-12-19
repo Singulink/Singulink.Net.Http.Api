@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upgrading to 7.0
 
 This guide covers upgrading an app from 5.x, and `Singulink.Net.Http.Api.Client.WinUI` 6.0, to 7.0. All packages now share one version number, 7.0, which is the next major version after `Singulink.Net.Http.Api.Client.WinUI` 6.0. No public API was removed or changed.
@@ -24,5 +22,3 @@ Most apps upgrade without changes. These have something to do:
 Continue with these related articles:
 
 - [Making Requests Safe to Repeat](../guides/idempotency-keys.md) - Idempotency keys on the service and the client.
-
-</div>

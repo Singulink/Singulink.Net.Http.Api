@@ -1,5 +1,3 @@
-<div class="article">
-
 # Implementing Sessions
 
 This guide covers implementing sessions on the service: the token type, the session store, signing in and out, ending sessions, retrieving the session in endpoints, and the options that control validation and expiry.
@@ -420,5 +418,3 @@ Continue with these related articles:
 - [Sign-In Codes and Device Linking](sign-in-codes.md) - Handing a sign-in from one place to another and approving new devices.
 - [Session Lifecycle](../concepts/session-token-model.md) - Refresh, rotation, grace periods and what the store methods are called for.
 - [SignalR Hubs](signalr-hubs.md) - Authorizing hub connections with the session.
-
-</div>

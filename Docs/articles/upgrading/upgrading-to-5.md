@@ -1,5 +1,3 @@
-<div class="article">
-
 # Upgrading to 5.0
 
 This guide covers upgrading an app from 4.x to 5.0. Most of the changes are in chunked uploads: apps register their upload store, and stores of an app's own implement a few new members.
@@ -59,5 +57,3 @@ Continue with these related articles:
 - [Receiving Uploads](../guides/uploads.md) - Upload endpoints, their limits and their storage.
 - [Uploading From Client Apps](../guides/uploads-client.md) - Sending files from client apps.
 - [Upload Format](../concepts/upload-format.md) - The requests and responses of the protocol.
-
-</div>

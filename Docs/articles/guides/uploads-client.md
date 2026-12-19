@@ -1,5 +1,3 @@
-<div class="article">
-
 # Uploading From Client Apps
 
 <xref:Singulink.Net.Http.Api.Client.ApiClientBase.UploadAsync*> and <xref:Singulink.Net.Http.Api.Client.ApiClientBase.UploadStreamingAsync*> upload a file in chunks to an upload endpoint of the service, send again the chunks whose requests fail, and return what the endpoint's handler produces. This guide covers the upload methods, upload sources, the options, progress, failures and cancellation.
@@ -194,5 +192,3 @@ Continue with these related articles:
 - [Client Retries and Recovery](../concepts/upload-client-recovery.md) - What the client retries, and how it cancels and aborts.
 - [Upload Format](../concepts/upload-format.md) - The requests and responses of the protocol.
 - [Building API Clients](api-clients.md) - Request methods, sessions and child clients.
-
-</div>

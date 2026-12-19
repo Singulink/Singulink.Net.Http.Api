@@ -1,5 +1,3 @@
-<div class="article">
-
 # Getting Started
 
 This guide builds a minimal service and a minimal client with the toolkit: a user signs in, and the client reads a document that only that user may see.
@@ -248,5 +246,3 @@ Continue with these related articles:
 - [Implementing Sessions](../guides/session-handling.md) - A session store over a database, signing out and the session options.
 - [Building API Clients](../guides/api-clients.md) - Request paths, session persistence, child clients and restoring a session at startup.
 - [Reporting and Catching Errors](../guides/exception-handling.md) - The exception hierarchy, error codes, and mapping unexpected exceptions.
-
-</div>
